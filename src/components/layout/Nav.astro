@@ -7,25 +7,40 @@ const links = [
 
 const { pathname } = Astro.url;
 const currentPath = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+const activeIndex = links.findIndex(({ href }) => href === currentPath);
 
-const baseClass = "flex flex-1 items-center justify-center rounded-full font-medium transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
-const inactiveClass = "h-full text-sm text-zinc-400 hover:text-white";
-const activeClass = "h-16 border border-white/10 bg-white/90 text-lg font-bold text-black backdrop-blur-md";
+const linkClass = [
+    "relative z-10 flex h-full flex-1 items-center justify-center rounded-full font-medium",
+    "text-sm text-zinc-400 transition-all duration-300 not-data-active:hover:text-white",
+    "data-active:text-lg data-active:font-bold data-active:text-black",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+].join(" ");
 ---
 
 <nav
+    id="main-nav"
     aria-label="Navegación principal"
     class="sticky top-6 z-50 mx-auto mb-8 flex h-12 w-full items-center rounded-full border border-zinc-800 bg-zinc-900/80 shadow-xl backdrop-blur-md"
 >
+    <span
+        id="nav-bubble"
+        aria-hidden="true"
+        hidden={activeIndex === -1}
+        class="pointer-events-none absolute left-0 top-1/2 h-16 rounded-full border border-white/10 bg-white/90 backdrop-blur-md transition-transform duration-300 ease-out"
+        style={`width: ${100 / links.length}%; transform: translate(${activeIndex * 100}%, -50%);`}
+    ></span>
+
     {
-        links.map(({ href, label }) => {
-            const isActive = currentPath === href;
+        links.map(({ href, label }, index) => {
+            const isActive = index === activeIndex;
 
             return (
                 <a
                     href={href}
+                    data-nav-index={index}
+                    data-active={isActive ? "" : undefined}
                     aria-current={isActive ? "page" : undefined}
-                    class:list={[baseClass, isActive ? activeClass : inactiveClass]}
+                    class={linkClass}
                 >
                     {label}
                 </a>
@@ -34,3 +49,64 @@ const activeClass = "h-16 border border-white/10 bg-white/90 text-lg font-bold t
     }
 </nav>
 
+<script>
+    import { $ } from "@/lib/dom";
+
+    const ANIMATION_FALLBACK_MS = 400;
+
+    const nav = $<HTMLElement>("#main-nav");
+    const bubble = $<HTMLSpanElement>("#nav-bubble");
+    const links = Array.from(nav.querySelectorAll<HTMLAnchorElement>("a[data-nav-index]"));
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+    const initialIndex = links.findIndex((link) => link.hasAttribute("data-active"));
+    let isNavigating = false;
+
+    const moveBubbleTo = (index: number): void => {
+        bubble.style.transform = `translate(${index * 100}%, -50%)`;
+        links.forEach((link, i) => link.toggleAttribute("data-active", i === index));
+    };
+
+    nav.addEventListener("click", (event) => {
+        if (!(event.target instanceof Element)) return;
+
+        const link = event.target.closest<HTMLAnchorElement>("a[data-nav-index]");
+        if (!link) return;
+
+        // Let the browser handle "open in new tab/window" and similar gestures.
+        const isModified = event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+        if (event.defaultPrevented || isModified) return;
+
+        if (isNavigating || link.getAttribute("aria-current") === "page") {
+            event.preventDefault();
+            return;
+        }
+
+        if (reducedMotion.matches || bubble.hidden) return;
+
+        event.preventDefault();
+        isNavigating = true;
+
+        let hasNavigated = false;
+        const navigate = () => {
+            if (hasNavigated) return;
+            hasNavigated = true;
+            location.assign(link.href);
+        };
+
+        bubble.addEventListener("transitionend", navigate, { once: true });
+        setTimeout(navigate, ANIMATION_FALLBACK_MS);
+        moveBubbleTo(Number(link.dataset.navIndex));
+    });
+
+    // Going back restores this page from the bfcache with the bubble where we left it.
+    window.addEventListener("pageshow", (event) => {
+        if (!event.persisted) return;
+
+        isNavigating = false;
+        bubble.style.transition = "none";
+        moveBubbleTo(initialIndex);
+        bubble.getBoundingClientRect(); // Apply the reset before re-enabling the transition.
+        bubble.style.transition = "";
+    });
+</script>
