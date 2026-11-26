@@ -62,8 +62,8 @@ import DaysSelect from "@/components/ui/DaysSelect.astro";
 
 <script>
     import { getTotalHours } from "@/lib/shifts";
-    import { getSettings, saveSettings } from "@/config/settings";
-    import { SHIFT_UPDATED_EVENT } from "@/lib/storage";
+    import { getSettings } from "@/config/settings";
+    import { loadShifts, SHIFT_UPDATED_EVENT } from "@/lib/storage";
     import { formatProjection, type ProjectionFormat } from "@/lib/projection";
     import { $ } from "@/lib/dom";
 
@@ -78,18 +78,11 @@ import DaysSelect from "@/components/ui/DaysSelect.astro";
     const projectionFormatSelect = $<HTMLSelectElement>("#projection-format-select");
     const projectionResultDisplay = $<HTMLSpanElement>("#projection-result-display");
 
-    const savePreferences = () => {
-        saveSettings({
-            ...getSettings(),
-            defaultShiftHours: Number(hoursPerDaySelect.value),
-            daysPerWeek: Number(daysPerWeekSelect.value),
-        });
-    };
-
-
+    // The projection selects are a what-if tool: they start from the saved settings
+    // but never overwrite them (those are edited on the settings page).
     const updateUI = () => {
         const settings = getSettings();
-        const completed = getTotalHours();
+        const completed = getTotalHours(loadShifts(), settings);
         const remaining = Math.max(0, settings.totalHours - completed);
         const percentage = Math.min((completed / settings.totalHours) * 100, 100);
 
@@ -119,15 +112,8 @@ import DaysSelect from "@/components/ui/DaysSelect.astro";
 
     window.addEventListener(SHIFT_UPDATED_EVENT, updateUI);
     projectionFormatSelect.addEventListener("change", updateUI);
-
-    hoursPerDaySelect.addEventListener("change", () => {
-        savePreferences();
-        updateUI();
-    })
-    daysPerWeekSelect.addEventListener("change", () => {
-        savePreferences();
-        updateUI();
-    })
+    hoursPerDaySelect.addEventListener("change", updateUI);
+    daysPerWeekSelect.addEventListener("change", updateUI);
 
 </script>
 

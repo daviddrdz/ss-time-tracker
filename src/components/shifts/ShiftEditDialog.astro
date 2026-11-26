@@ -10,17 +10,25 @@ import Button from "@/components/ui/Button.astro";
 
         <input type="hidden" id="edit-id-input" />
 
-        <Field label="Fecha" labelFor="edit-date-input">
-            <Input type="date" id="edit-date-input" required />
-        </Field>
+        <div class="grid grid-cols-2 gap-3">
+            <Field label="Fecha de entrada" labelFor="edit-start-date-input">
+                <Input type="date" id="edit-start-date-input" required />
+            </Field>
 
-        <Field label="Hora de entrada" labelFor="edit-start-input">
-            <Input type="time" id="edit-start-input" required />
-        </Field>
+            <Field label="Hora de entrada" labelFor="edit-start-time-input">
+                <Input type="time" id="edit-start-time-input" required />
+            </Field>
 
-        <Field label="Hora de salida" labelFor="edit-end-input" hint="Borra la hora si el turno sigue en curso.">
-            <Input type="time" id="edit-end-input" />
-        </Field>
+            <Field label="Fecha de salida" labelFor="edit-end-date-input">
+                <Input type="date" id="edit-end-date-input" />
+            </Field>
+
+            <Field label="Hora de salida" labelFor="edit-end-time-input">
+                <Input type="time" id="edit-end-time-input" />
+            </Field>
+        </div>
+
+        <p class="text-xs text-zinc-500">Borra la hora de salida si el turno sigue en curso.</p>
 
         <div class="mt-6 flex flex-col gap-3">
             <div class="flex gap-3">

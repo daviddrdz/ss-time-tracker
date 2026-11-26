@@ -40,32 +40,26 @@ import Button from "@/components/ui/Button.astro";
 </section>
 
 <script>
-    import type { Shift } from "@/types/shift";
     import { getSettings } from "@/config/settings";
-    import { getClockOutTime, getActiveShift } from "@/lib/shifts";
+    import {
+        MS_PER_MINUTE,
+        formatTime,
+        getActiveShift,
+        getMinutesToReach,
+        splitMinutes,
+        startOfMinute,
+    } from "@/lib/shifts";
     import { loadShifts, saveShifts, SHIFT_UPDATED_EVENT } from "@/lib/storage";
     import { $ } from "@/lib/dom";
-
-    const MS_PER_MINUTE = 60_000;
 
     const clockOutDisplay = $<HTMLSpanElement>("#clock-out-display");
     const shiftHoursSelect = $<HTMLSelectElement>("#shift-hours-select");
     const registerButton = $<HTMLButtonElement>("#register-button");
     const timeRemainingDisplay = $<HTMLSpanElement>("#time-remaining-display");
 
-    const getRemainingText = (shift: Shift, plannedHours: number): string => {
-        const [year, month, day] = shift.date.split("-").map(Number);
-        const [startHour] = shift.start.split(":").map(Number);
-        const [endHour, endMinute] = getClockOutTime(shift.start, plannedHours).split(":").map(Number);
-
-        let endTime = new Date(year, month - 1, day, endHour, endMinute).getTime();
-        if (endHour < startHour) endTime += 24 * 60 * MS_PER_MINUTE;
-
-        const remainingMinutes = Math.max(0, Math.floor((endTime - Date.now()) / MS_PER_MINUTE));
-        const hours = String(Math.floor(remainingMinutes / 60)).padStart(2, "0");
-        const minutes = String(remainingMinutes % 60).padStart(2, "0");
-
-        return `${hours}:${minutes}`;
+    const formatRemaining = (totalMinutes: number): string => {
+        const { hours, minutes } = splitMinutes(totalMinutes);
+        return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
     };
 
     const render = () => {
@@ -79,10 +73,13 @@ import Button from "@/components/ui/Button.astro";
         }
 
         const plannedHours = activeShift.plannedHours ?? Number(shiftHoursSelect.value);
+        const minutesToReach = getMinutesToReach(plannedHours, getSettings().minMinutesToRound);
+        const clockOut = Date.parse(activeShift.startedAt) + minutesToReach * MS_PER_MINUTE;
+        const remainingMinutes = Math.max(0, Math.ceil((clockOut - Date.now()) / MS_PER_MINUTE));
 
         registerButton.textContent = "Registrar salida";
-        clockOutDisplay.textContent = getClockOutTime(activeShift.start, plannedHours);
-        timeRemainingDisplay.textContent = getRemainingText(activeShift, plannedHours);
+        clockOutDisplay.textContent = formatTime(new Date(clockOut));
+        timeRemainingDisplay.textContent = formatRemaining(remainingMinutes);
     };
 
     shiftHoursSelect.value = String(
@@ -90,28 +87,17 @@ import Button from "@/components/ui/Button.astro";
     );
 
     registerButton.addEventListener("click", () => {
-        const now = new Date();
-        const date = [
-            now.getFullYear(),
-            String(now.getMonth() + 1).padStart(2, "0"),
-            String(now.getDate()).padStart(2, "0")
-        ].join("-");
-        const time = [
-            String(now.getHours()).padStart(2, "0"),
-            String(now.getMinutes()).padStart(2, "0")
-        ].join(":");
-
+        const now = startOfMinute(new Date()).toISOString();
         const shifts = loadShifts();
         const activeShift = getActiveShift(shifts);
 
         if (activeShift) {
-            activeShift.end = time;
+            activeShift.endedAt = now;
         } else {
             shifts.push({
-                id: Date.now().toString(),
-                date,
-                start: time,
-                end: null,
+                id: crypto.randomUUID(),
+                startedAt: now,
+                endedAt: null,
                 plannedHours: Number(shiftHoursSelect.value),
             });
         }
@@ -129,6 +115,9 @@ import Button from "@/components/ui/Button.astro";
     });
 
     window.addEventListener(SHIFT_UPDATED_EVENT, render);
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) render();
+    });
     setInterval(render, 30_000);
     render();
 </script>

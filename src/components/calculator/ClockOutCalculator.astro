@@ -34,7 +34,7 @@ import HoursSelect from "@/components/ui/HoursSelect.astro";
 </section>
 
 <script>
-    import { getClockOutTime } from "@/lib/shifts";
+    import { addMinutesToTime, getMinutesToReach } from "@/lib/shifts";
     import { getSettings } from "@/config/settings";
     import { $ } from "@/lib/dom";
 
@@ -49,7 +49,9 @@ import HoursSelect from "@/components/ui/HoursSelect.astro";
         const startTime = startTimeInput.value;
         const shiftHours = Number(shiftHoursSelect.value);
 
-        clockOutDisplay.textContent = startTime && shiftHours ? getClockOutTime(startTime, shiftHours) : "--:--";
+        clockOutDisplay.textContent = startTime && shiftHours
+            ? addMinutesToTime(startTime, getMinutesToReach(shiftHours, getSettings().minMinutesToRound))
+            : "--:--";
     });
 </script>
 

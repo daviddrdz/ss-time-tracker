@@ -1,15 +1,43 @@
 import type { Shift } from "@/types/shift";
-import { getDuration } from "@/lib/shifts";
+import { formatTime, getShiftMinutes, splitMinutes, startOfMinute } from "@/lib/shifts";
 import { loadShifts, saveShifts, SHIFT_UPDATED_EVENT } from "@/lib/storage";
 import { $ } from "@/lib/dom";
 
-const formatShiftDate = (date: string): string => {
-    const [year, month, day] = date.split("-").map(Number);
+const dateFormatter = new Intl.DateTimeFormat("es-MX", {
+    day: "2-digit",
+    month: "short",
+});
 
-    return new Intl.DateTimeFormat("es-MX", {
-        day: "2-digit",
-        month: "short",
-    }).format(new Date(year, month - 1, day));
+const MS_PER_DAY = 24 * 60 * 60_000;
+
+const startOfDay = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+const formatRange = (shift: Shift): string => {
+    const start = new Date(shift.startedAt);
+    if (!shift.endedAt) return `${formatTime(start)} - En curso`;
+
+    const end = new Date(shift.endedAt);
+    const dayOffset = Math.round((startOfDay(end) - startOfDay(start)) / MS_PER_DAY);
+    const suffix = dayOffset > 0 ? ` (+${dayOffset}d)` : "";
+
+    return `${formatTime(start)} - ${formatTime(end)}${suffix}`;
+};
+
+const pad = (value: number): string => String(value).padStart(2, "0");
+
+/** Date → value for an `<input type="date">` (local time). */
+const toDateValue = (date: Date): string =>
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+/** `<input type="date">` + `<input type="time">` values → ISO timestamp, or `null` if empty/invalid. */
+const fromDateAndTime = (dateValue: string, timeValue: string): string | null => {
+    if (!dateValue || !timeValue) return null;
+
+    const [year, month, day] = dateValue.split("-").map(Number);
+    const [hours, minutes] = timeValue.split(":").map(Number);
+    const date = new Date(year, month - 1, day, hours, minutes);
+
+    return Number.isNaN(date.getTime()) ? null : startOfMinute(date).toISOString();
 };
 
 export const initShiftHistory = (): void => {
@@ -20,18 +48,20 @@ export const initShiftHistory = (): void => {
     const editDialog = $<HTMLDialogElement>("#edit-dialog");
     const editForm = $<HTMLFormElement>("#edit-form");
     const editIdInput = $<HTMLInputElement>("#edit-id-input");
-    const editDateInput = $<HTMLInputElement>("#edit-date-input");
-    const editStartInput = $<HTMLInputElement>("#edit-start-input");
-    const editEndInput = $<HTMLInputElement>("#edit-end-input");
+    const editStartDateInput = $<HTMLInputElement>("#edit-start-date-input");
+    const editStartTimeInput = $<HTMLInputElement>("#edit-start-time-input");
+    const editEndDateInput = $<HTMLInputElement>("#edit-end-date-input");
+    const editEndTimeInput = $<HTMLInputElement>("#edit-end-time-input");
     const deleteButton = $<HTMLButtonElement>("#delete-shift-button");
 
     const createShiftRow = (shift: Shift): DocumentFragment => {
         const row = document.importNode(rowTemplate.content, true);
-        const duration = shift.end ? getDuration(shift.start, shift.end) : null;
+        const minutes = getShiftMinutes(shift);
+        const duration = minutes === null ? null : splitMinutes(minutes);
 
         $<HTMLButtonElement>("button", row).dataset.shiftId = shift.id;
-        $("[data-field='date']", row).textContent = formatShiftDate(shift.date);
-        $("[data-field='range']", row).textContent = `${shift.start} - ${shift.end ?? "En curso"}`;
+        $("[data-field='date']", row).textContent = dateFormatter.format(new Date(shift.startedAt));
+        $("[data-field='range']", row).textContent = formatRange(shift);
         $("[data-field='duration']", row).textContent = duration
             ? `${duration.hours}h ${duration.minutes}m`
             : "Activo";
@@ -40,7 +70,7 @@ export const initShiftHistory = (): void => {
     };
 
     const renderHistory = (): void => {
-        const shifts = loadShifts().toReversed();
+        const shifts = loadShifts().toSorted((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
 
         emptyMessage.hidden = shifts.length > 0;
         historyList.hidden = shifts.length === 0;
@@ -48,12 +78,23 @@ export const initShiftHistory = (): void => {
     };
 
     const openEditDialog = (shift: Shift): void => {
+        const start = new Date(shift.startedAt);
+        const end = shift.endedAt ? new Date(shift.endedAt) : null;
+
         editIdInput.value = shift.id;
-        editDateInput.value = shift.date;
-        editStartInput.value = shift.start;
-        editEndInput.value = shift.end ?? "";
-        editEndInput.setCustomValidity("");
+        editStartDateInput.value = toDateValue(start);
+        editStartTimeInput.value = formatTime(start);
+        editEndDateInput.value = end ? toDateValue(end) : "";
+        editEndTimeInput.value = end ? formatTime(end) : "";
+        editStartDateInput.dataset.previous = editStartDateInput.value;
+        editEndTimeInput.setCustomValidity("");
         editDialog.showModal();
+    };
+
+    const rejectEnd = (event: SubmitEvent, message: string): void => {
+        event.preventDefault();
+        editEndTimeInput.setCustomValidity(message);
+        editEndTimeInput.reportValidity();
     };
 
     historyList.addEventListener("click", (event) => {
@@ -66,7 +107,22 @@ export const initShiftHistory = (): void => {
         if (shift) openEditDialog(shift);
     });
 
-    editEndInput.addEventListener("input", () => editEndInput.setCustomValidity(""));
+    editForm.addEventListener("input", () => editEndTimeInput.setCustomValidity(""));
+
+    // Keep the end date on the same day as the start unless the user chose a different one.
+    editStartDateInput.addEventListener("change", () => {
+        const previous = editStartDateInput.dataset.previous ?? "";
+        if (!editEndDateInput.value || editEndDateInput.value === previous) {
+            editEndDateInput.value = editStartDateInput.value;
+        }
+        editStartDateInput.dataset.previous = editStartDateInput.value;
+    });
+
+    editEndTimeInput.addEventListener("change", () => {
+        if (editEndTimeInput.value && !editEndDateInput.value) {
+            editEndDateInput.value = editStartDateInput.value;
+        }
+    });
 
     editForm.addEventListener("submit", (event) => {
         const isSave = event.submitter instanceof HTMLButtonElement && event.submitter.value === "save";
@@ -76,17 +132,29 @@ export const initShiftHistory = (): void => {
         const shift = shifts.find((s) => s.id === editIdInput.value);
         if (!shift) return;
 
-        const hasOtherActiveShift = shifts.some((s) => s.end === null && s.id !== shift.id);
-        if (!editEndInput.value && hasOtherActiveShift) {
+        const startedAt = fromDateAndTime(editStartDateInput.value, editStartTimeInput.value);
+        // An empty end time means the shift is still in progress; a missing end date defaults to the start date.
+        const endedAt = editEndTimeInput.value
+            ? fromDateAndTime(editEndDateInput.value || editStartDateInput.value, editEndTimeInput.value)
+            : null;
+        if (!startedAt) {
             event.preventDefault();
-            editEndInput.setCustomValidity("Ya hay otro turno en curso. Registra su salida primero.");
-            editEndInput.reportValidity();
             return;
         }
 
-        shift.date = editDateInput.value;
-        shift.start = editStartInput.value;
-        shift.end = editEndInput.value || null;
+        const hasOtherActiveShift = shifts.some((s) => s.endedAt === null && s.id !== shift.id);
+        if (!endedAt && hasOtherActiveShift) {
+            rejectEnd(event, "Ya hay otro turno en curso. Registra su salida primero.");
+            return;
+        }
+
+        if (endedAt && Date.parse(endedAt) <= Date.parse(startedAt)) {
+            rejectEnd(event, "La salida debe ser posterior a la entrada.");
+            return;
+        }
+
+        shift.startedAt = startedAt;
+        shift.endedAt = endedAt;
 
         saveShifts(shifts);
     });
