@@ -7,19 +7,23 @@ import HoursSelect from "@/components/ui/HoursSelect.astro";
 ---
 
 <section class="mt-4">
-    <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-6 space-y-6">
-        
+    <form id="settings-form" class="rounded-xl border border-zinc-800 bg-zinc-900 p-6 space-y-6">
+
         <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <Field label="Total de horas del servicio social" labelFor="total-hours-input">
-                <Input type="number" id="total-hours-input" />
+                <Input type="number" id="total-hours-input" min="1" max="9999" step="1" required />
             </Field>
 
             <Field label="Horas previamente realizadas" labelFor="initial-hours-input">
-                <Input type="number" id="initial-hours-input" />
+                <Input type="number" id="initial-hours-input" min="0" max="9999" step="1" required />
             </Field>
 
-            <Field label="Minutos mínimos para redondear a hora" labelFor="min-minutes-to-round-input">
-                <Input type="number" id="min-minutes-to-round-input" min="0" max="60" />
+            <Field
+                label="Minutos mínimos para redondear a hora"
+                labelFor="min-minutes-to-round-input"
+                hint="0 = cualquier minuto extra cuenta como hora; 60 = nunca se redondea."
+            >
+                <Input type="number" id="min-minutes-to-round-input" min="0" max="60" step="1" required />
             </Field>
 
             <Field label="Horas por defecto de la jornada" labelFor="default-shift-hours-select">
@@ -31,21 +35,22 @@ import HoursSelect from "@/components/ui/HoursSelect.astro";
             </Field>
         </div>
 
-        <Button id="save-settings-button" class="w-full mt-4">
+        <Button type="submit" id="save-settings-button" class="w-full mt-4">
             Guardar ajustes
         </Button>
-    </div>
+    </form>
 </section>
 
 <script>
     import { getSettings, saveSettings } from "@/config/settings";
     import { $ } from "@/lib/dom";
 
+    const settingsForm = $<HTMLFormElement>("#settings-form");
     const totalHoursInput = $<HTMLInputElement>("#total-hours-input");
     const initialHoursInput = $<HTMLInputElement>("#initial-hours-input");
     const minMinutesToRoundHourInput = $<HTMLInputElement>("#min-minutes-to-round-input");
-    const defaultShiftHoursSelect = $<HTMLInputElement>("#default-shift-hours-select");
-    const daysPerWeekSelect = $<HTMLInputElement>("#days-per-week-select");
+    const defaultShiftHoursSelect = $<HTMLSelectElement>("#default-shift-hours-select");
+    const daysPerWeekSelect = $<HTMLSelectElement>("#days-per-week-select");
     const saveSettingsButton = $<HTMLButtonElement>("#save-settings-button");
 
     const SAVE_LABEL = saveSettingsButton.textContent;
@@ -60,7 +65,9 @@ import HoursSelect from "@/components/ui/HoursSelect.astro";
     };
 
     fillForm();
-    saveSettingsButton.addEventListener("click", () => {
+    settingsForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+
         saveSettings({
             totalHours: Number(totalHoursInput.value),
             initialHours: Number(initialHoursInput.value),
@@ -68,6 +75,7 @@ import HoursSelect from "@/components/ui/HoursSelect.astro";
             defaultShiftHours: Number(defaultShiftHoursSelect.value),
             daysPerWeek: Number(daysPerWeekSelect.value)
         });
+        fillForm(); // Show the sanitized values that were actually stored.
 
         saveSettingsButton.textContent = "¡Ajustes guardados!";
         setTimeout(() => {
