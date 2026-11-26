@@ -2,6 +2,9 @@ export type ProjectionFormat = "detailed" | "days" | "weeks" | "months";
 
 const WEEK_PER_MONTH = 4;
 
+const pluralize = (count: number, singular: string, plural: string): string =>
+    `${count} ${count === 1 ? singular : plural}`;
+
 export function formatProjection(
     remainingHours: number,
     hoursPerDay: number,
@@ -13,7 +16,7 @@ export function formatProjection(
 
     switch(format) {
         case "days":
-            return `${totalDays} días`;
+            return pluralize(totalDays, "día", "días");
         case "weeks":
             return `${(totalDays / daysPerWeek).toFixed(1)} semanas`;
         case "months":
@@ -23,7 +26,11 @@ export function formatProjection(
             const daysAfterMonths = totalDays % daysPerMonth;
             const weeks = Math.floor(daysAfterMonths / daysPerWeek);
             const days = daysAfterMonths % daysPerWeek;
-            return `${months} meses, ${weeks} sem, ${days} dias`;
+            return [
+                pluralize(months, "mes", "meses"),
+                pluralize(weeks, "semana", "semanas"),
+                pluralize(days, "día", "días"),
+            ].join(", ");
         }
     }
 }
