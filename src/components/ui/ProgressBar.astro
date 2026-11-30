@@ -1,0 +1,47 @@
+---
+interface Props {
+    id: string;
+    fillId: string;
+    label: string;
+    /** sm: 6px ruler of the shift card (with ticks). md: 10px progress bar. */
+    size?: "sm" | "md";
+    /** Container for the hour ticks; the script fills it with <span> elements positioned by `left`. */
+    ticksId?: string;
+    class?: string;
+}
+
+// The script sets the fill width and aria-valuenow. While <html> has .is-loading, the fill stays at 0,
+// so removing the class animates the bars once on load.
+const { id, fillId, label, size = "md", ticksId, class: className } = Astro.props;
+
+const track = {
+    sm: "h-1.5 rounded-[3px] bg-white/10",
+    md: "h-2.5 rounded-full bg-white/8",
+};
+
+const glow = {
+    sm: "shadow-[0_0_14px_rgb(255_255_255/0.45)]",
+    md: "shadow-[0_0_18px_rgb(255_255_255/0.35)]",
+};
+---
+
+<div
+    id={id}
+    role="progressbar"
+    aria-label={label}
+    aria-valuemin="0"
+    aria-valuemax="100"
+    aria-valuenow="0"
+    class:list={["relative", track[size], className]}
+>
+    <div
+        id={fillId}
+        class:list={[
+            "absolute inset-y-0 left-0 w-0 rounded-[inherit] bg-linear-to-r from-white/45 to-white",
+            "transition-[width] duration-900 ease-soft in-[.is-loading]:w-0!",
+            glow[size],
+        ]}
+    >
+    </div>
+    {ticksId && <div id={ticksId} class="*:absolute *:-top-1 *:h-3.5 *:w-px *:bg-white/40"></div>}
+</div>

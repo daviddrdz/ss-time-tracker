@@ -1,0 +1,16 @@
+---
+interface Props {
+    title: string;
+    /** ID of the <h2>, for the panel's aria-labelledby. */
+    titleId: string;
+    class?: string;
+}
+
+// The default slot goes on the right (a Tag or a label).
+const { title, titleId, class: className } = Astro.props;
+---
+
+<div class:list={["flex min-h-10 items-center justify-between gap-3 px-5 pt-4.5", className]}>
+    <h2 id={titleId} class="text-heading">{title}</h2>
+    <slot />
+</div>

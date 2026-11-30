@@ -1,0 +1,14 @@
+---
+import type { HTMLTag, Polymorphic } from "astro/types";
+
+type Props<Tag extends HTMLTag = "section"> = Polymorphic<{ as: Tag }> & {
+    /** Real backdrop blur. Only for the shift card (§1): other panels look the same without it. */
+    glass?: boolean;
+};
+
+const { as: Tag = "section", glass = false, class: className, ...rest } = Astro.props;
+---
+
+<Tag class:list={["relative rounded-card", glass ? "panel-glass" : "panel", className]} {...rest}>
+    <slot />
+</Tag>
