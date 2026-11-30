@@ -2,21 +2,38 @@
 import type { HTMLAttributes } from "astro/types";
 
 type Props = HTMLAttributes<"button"> & {
-    variant?: "primary" | "secondary" | "danger";
+    variant?: "primary" | "secondary" | "danger" | "danger-solid";
+    size?: "md" | "lg";
 };
 
+// Hover only applies to enabled buttons; Tailwind's hover variant already checks (hover: hover).
 const variants = {
-    primary: "bg-white text-zinc-900 hover:bg-zinc-200",
-    secondary: "border border-zinc-700 bg-zinc-800 text-white hover:bg-zinc-700",
-    danger: "border border-red-900/50 bg-red-950/30 text-red-400 hover:bg-red-900/40",
+    primary: "border-transparent bg-ink text-on-light shadow-glow enabled:hover:bg-white",
+    secondary: "border-stroke-strong bg-white/6 text-ink enabled:hover:bg-white/12",
+    danger: "border-danger/55 bg-danger/10 text-danger enabled:hover:bg-danger/18 focus-visible:outline-danger",
+    "danger-solid":
+        "border-transparent bg-danger text-on-light enabled:hover:bg-[#ff8079] focus-visible:outline-danger",
 };
 
-const { variant = "primary", type = "button", class: className, ...rest } = Astro.props;
+const sizes = {
+    md: "min-h-12 text-[15px]",
+    lg: "min-h-14 text-[17px]",
+};
+
+const { variant = "primary", size = "md", type = "button", class: className, ...rest } = Astro.props;
 ---
 
 <button
     type={type}
-    class:list={["rounded-lg px-4 py-2 font-medium transition-colors", variants[variant], className]}
+    class:list={[
+        "inline-flex items-center justify-center gap-2 rounded-full border px-5.5 py-2",
+        "text-center leading-[1.2] font-semibold cursor-pointer",
+        "transition-[scale,background-color,box-shadow] duration-150 ease-soft enabled:active:scale-97",
+        variants[variant],
+        sizes[size],
+        "disabled:cursor-not-allowed disabled:border-stroke disabled:bg-transparent disabled:text-ink-faint disabled:shadow-none",
+        className,
+    ]}
     {...rest}
 >
     <slot />

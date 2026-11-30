@@ -4,12 +4,19 @@ import type { HTMLAttributes } from "astro/types";
 type Props = HTMLAttributes<"input">;
 
 const { class: className, ...rest } = Astro.props;
+
+// 16px text avoids the iOS zoom on focus. The outline comes from the global :focus-visible.
 ---
 
-<input 
+<input
     class:list={[
-        "h-10 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-white outline-none focus:border-zinc-500 [color-scheme:dark]",
+        "block h-12 w-full min-w-0 appearance-none rounded-field border border-stroke-strong bg-black/30 px-3.5 text-base text-ink",
+        "transition-[border-color,box-shadow] duration-150",
+        "enabled:not-aria-[invalid=true]:hover:border-white/60 focus:border-white focus:ring-4 focus:ring-white/12",
+        "aria-[invalid=true]:border-danger aria-[invalid=true]:ring-4 aria-[invalid=true]:ring-danger/14",
+        "aria-[invalid=true]:focus-visible:outline-danger",
+        "disabled:border-stroke disabled:text-ink-faint",
         className,
     ]}
     {...rest}
->
+/>

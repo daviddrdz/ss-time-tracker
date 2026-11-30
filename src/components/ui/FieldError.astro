@@ -1,0 +1,16 @@
+---
+import Icon from "@/components/ui/Icon.astro";
+
+interface Props {
+    id: string;
+    role?: "alert";
+}
+
+// Hidden until showError() from @/lib/fieldError writes the message into [data-msg].
+const { id, role } = Astro.props;
+---
+
+<p id={id} role={role} class="flex items-start gap-2 text-label leading-[1.45] font-medium text-danger" hidden>
+    <Icon name="alert" class="mt-px size-4.5" />
+    <span data-msg></span>
+</p>

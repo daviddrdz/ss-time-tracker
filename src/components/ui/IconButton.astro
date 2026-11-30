@@ -1,0 +1,25 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import Icon, { type IconName } from "@/components/ui/Icon.astro";
+
+// Icon is always aria-hidden, so `label` is the button's only accessible name.
+type Props = Omit<HTMLAttributes<"button">, "aria-label"> & {
+    icon: IconName;
+    label: string;
+};
+
+const { icon, label, type = "button", class: className, ...rest } = Astro.props;
+---
+
+<button
+    type={type}
+    aria-label={label}
+    class:list={[
+        "grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-stroke bg-white/8 p-0 text-ink",
+        "transition-[scale] duration-150 ease-soft active:scale-94",
+        className,
+    ]}
+    {...rest}
+>
+    <Icon name={icon} />
+</button>
