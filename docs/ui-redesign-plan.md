@@ -158,13 +158,13 @@ Los IDs actuales se conservan. Solo cambia esto:
 ### Fase 3: Primitivas de UI
 - **Depende de:** Fase 2 (usa `Icon`).
 - **Archivos:** `ui/*` y `lib/durationDisplay.ts`, `lib/fieldError.ts` (§2).
-- [ ] Modificar `Button`, `Input`, `Select`, `Field` y `ProjectionFormatSelect`.
-- [ ] Crear `IconButton`, `Panel`, `PanelHeader`, `Tag`, `ProgressBar` y los dos helpers.
+- [x] Modificar `Button`, `Input`, `Select`, `Field` y `ProjectionFormatSelect`.
+- [x] Crear `IconButton`, `Panel`, `PanelHeader`, `Tag`, `ProgressBar` y los dos helpers.
 - **Fuera de alcance:** el markup de las páginas. Pueden verse mezcladas (paneles viejos con campos nuevos) hasta las fases siguientes.
 - **Aceptación:**
-  - [ ] Campos de 48px con chevron en los selects.
-  - [ ] Botones con sus estados nuevos.
-  - [ ] Eliminar todavía funciona con `confirm()`.
+  - [x] Campos de 48px con chevron en los selects.
+  - [x] Botones con sus estados nuevos.
+  - [x] Eliminar todavía funciona con `confirm()`.
 - **Prompt:** `Lee docs/ui-redesign-plan.md y CLAUDE.md. Ejecuta solo la Fase 3.`
 
 ### Fase 4: Turno de hoy y esfera
@@ -248,7 +248,7 @@ Los IDs actuales se conservan. Solo cambia esto:
 |---|---|---|---|
 | 1. Fundamentos | Hecha | 2026-11-30 | Se corrigió el registro del SW (no se cargaba `registerSW.js`). Falta la verificación manual común (ver §6). |
 | 2. Navegación | Hecha | 2026-11-30 | Se agregó `scroll-padding-bottom` para que el foco no quede bajo la nav. Falta comprobar el crossfade y la verificación manual común (ver §6). |
-| 3. Primitivas | Pendiente | | |
+| 3. Primitivas | Hecha | 2026-11-30 | Se agregó `FieldError`. Verificado en Chromium headless con una página temporal (ya borrada). Falta la verificación manual común (ver §6). |
 | 4. Turno y esfera | Pendiente | | |
 | 5. Progreso y layout | Pendiente | | |
 | 6. Historial | Pendiente | | |
@@ -294,6 +294,33 @@ _(Cada sesión anota aquí, con la fecha, los desvíos respecto al plan y los pe
 - **Verificación manual pendiente:**
   - crossfade en Chrome, y que no lo haya en Firefox ni con reduced motion;
   - la nav sobre la barra de inicio de iOS (safe area real);
+  - comparar con el prototipo en DevTools.
+
+### Fase 3 (2026-11-30)
+
+- **Cómo se verificó:** con una página temporal en `src/pages/` (ya borrada) que mostraba cada primitiva y exponía los helpers, más un script de CDP con Chromium headless fuera del repo. Se midieron estilos calculados con `:hover`, `:focus-visible` y `:active` forzados; se probaron los helpers con casos límite y se recorrieron Ajustes, Calculadora e Inicio (registrar, editar y eliminar con `confirm()`). Chromium headless reporta `hover: none`; para probar el hover hay que lanzarlo con `--blink-settings=primaryHoverType=2,availableHoverTypes=2`.
+- **APIs:**
+  - `Button`: `variant` (`primary | secondary | danger | danger-solid`) y `size` (`md | lg`). El hover y el `:active` solo se aplican si el botón está habilitado.
+  - `IconButton`: `icon` y `label` (obligatorio, va a `aria-label`), más los atributos de `<button>`.
+  - `Panel`: es polimórfico (`as`, `section` por defecto) y acepta `glass`.
+  - `PanelHeader`: `title` y `titleId` (el `id` del `<h2>`), con un slot a la derecha.
+  - `ProgressBar`: `size` `sm` (regla de 6px del turno) o `md` (barra de 10px). Las marcas son `<span>` hijos de `#ticksId`, con `style.left`.
+- **Foco de los campos:** `Input` y `Select` heredan el `:focus-visible` global (offset de 3px, no 2px como en el prototipo). Con `:focus` el borde se vuelve blanco y aparece el halo, y con `aria-invalid` el outline se vuelve rojo. El hover lleva `enabled:not-aria-[invalid=true]:`, porque con `enabled:hover:` ganaba al rojo de inválido (Tailwind ordena las variantes compuestas al final).
+- **`FieldError` (nuevo, fuera del plan):** `<p hidden>` con `Icon alert` y `[data-msg]`. Lo usa `Field` con `error`. La Fase 7 debe usarlo para `#edit-error` con `role="alert"`.
+- **`Field`:** la pista ahora es `<p id="{labelFor}-hint">`, pero `SettingsForm` todavía no la enlaza con `aria-describedby` (le toca a la Fase 8). Acepta `class` para dar el padding de `.cell`.
+- **`Tag`:** `active` y `live` se renderizan como `data-active` y `data-live`. La Fase 4 los activa con `toggleAttribute` (al volver a agregar `data-live`, el punto pulsa otra vez). En las filas, la tag "En curso" va con `data-active`.
+- **`showError(errorEl, message, inputs)`:** quita `aria-invalid` de todo lo que tenga `errorEl.id` en su `aria-describedby` y de `inputs`. Después, si hay mensaje, marca solo `inputs`. Para el error compartido de la Fase 7 basta con que los 4 campos lo referencien en `aria-describedby`.
+- **`getValidationMessage`:** solo cubre campos numéricos (Ajustes). Los mensajes del diálogo se pasan directamente a `showError`.
+- **`renderDuration`:** crea `<small>` sin clase. Las cifras usan `[&_small]:units` (comprobado: 0.42em, Spline Sans, `ink-muted`) y las filas de la Fase 6, su propio estilo (0.72em). Recorta a minutos enteros ≥ 0.
+- **Para las Fases 4 y 5:**
+  - `Input` y `Select` traen `w-full min-w-0`. Para el select de la jornada (`width: auto; min-width: 9.5em`) usa `w-auto! min-w-[9.5em]!`.
+  - Para que las barras se llenen al cargar, `<html>` debe tener `is-loading` antes del primer `render()` y quitarse tras dos `requestAnimationFrame`, como en el prototipo. `ProgressBar` ya fuerza `w-0!` con esa clase.
+- **Para la Fase 6:** `PanelHeader` solo cubre el encabezado dentro de una tarjeta. El del Historial (`.section-head`, fuera de la tarjeta) se hace aparte.
+- **Estado mezclado:** en el diálogo de edición actual, a 360px los campos de fecha miden 131px y el texto de la fecha se corta. Se resuelve con el layout de la Fase 7.
+- **Verificación manual pendiente:**
+  - hover y presión de botones con mouse y táctil reales;
+  - foco con teclado en las páginas reales;
+  - selects nativos en iOS y Android (chevron, sin zoom al enfocar);
   - comparar con el prototipo en DevTools.
 
 ## 7. Riesgos
