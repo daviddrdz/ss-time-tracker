@@ -1,1 +1,299 @@
 @import "tailwindcss";
+
+/* Spline Sans and Spline Sans Mono (SIL OFL 1.1), latin subset, variable wght 300-700. */
+@font-face {
+    font-family: "Spline Sans";
+    src: url("/fonts/spline-sans.woff2") format("woff2");
+    font-weight: 300 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Spline Sans Mono";
+    src: url("/fonts/spline-sans-mono.woff2") format("woff2");
+    font-weight: 300 700;
+    font-display: swap;
+}
+
+/* Values come from the :root of docs/ui-prototypes/glass.html. */
+@theme {
+    /* Colors. The default palette stays until phase 9. */
+    --color-canvas: #000000;
+    --color-canvas-glow: #222222;
+    --color-canvas-mid: #0b0b0b;
+    --color-surface: #141414;
+    --color-ink: #f5f5f5;
+    --color-ink-muted: #bdbdbd; /* secondary text: >=4.5:1 on the worst glass background */
+    --color-ink-faint: #8f8f8f; /* decorative or disabled only */
+    --color-on-light: #0a0a0a;
+    --color-stroke: rgb(255 255 255 / 0.12); /* panel outline (decorative) */
+    --color-stroke-strong: rgb(255 255 255 / 0.4); /* field outline: >=3:1 (WCAG 1.4.11) */
+    --color-hairline: rgb(255 255 255 / 0.08);
+    --color-danger: #ff6961; /* delete and errors only */
+    --color-black: #000000;
+    --color-white: #ffffff;
+
+    /* Fonts */
+    --font-sans: "Spline Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: "Spline Sans Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+    /* Text sizes */
+    --text-display: clamp(72px, 24vw, 120px); /* clock-out time */
+    --text-display--line-height: 1;
+    --text-display--letter-spacing: -0.07em;
+    --text-display--font-weight: 300;
+
+    --text-figure-xl: clamp(56px, 19vw, 88px); /* calculator result */
+    --text-figure-xl--line-height: 1;
+    --text-figure-xl--letter-spacing: -0.06em;
+    --text-figure-xl--font-weight: 300;
+
+    --text-figure: clamp(32px, 10vw, 42px); /* time remaining, hours */
+    --text-figure--line-height: 1;
+    --text-figure--letter-spacing: -0.05em;
+    --text-figure--font-weight: 400;
+
+    --text-result: 22px; /* projection */
+    --text-result--line-height: 1.3;
+    --text-result--letter-spacing: -0.01em;
+    --text-result--font-weight: 500;
+
+    --text-title: 32px; /* page title (40px from lg) */
+    --text-title--line-height: 1.1;
+    --text-title--letter-spacing: -0.03em;
+    --text-title--font-weight: 600;
+
+    --text-sheet-title: 22px;
+    --text-sheet-title--line-height: 1.3;
+    --text-sheet-title--letter-spacing: -0.02em;
+    --text-sheet-title--font-weight: 600;
+
+    --text-heading: 17px;
+    --text-heading--line-height: 1.3;
+    --text-heading--letter-spacing: -0.01em;
+    --text-heading--font-weight: 600;
+
+    --text-label: 14px;
+    --text-label--line-height: 1.4;
+
+    --text-data: 13px; /* use with font-mono */
+    --text-data--line-height: 1.5;
+
+    --text-nav: 12px;
+    --text-nav--line-height: 1.5;
+    --text-nav--font-weight: 600;
+
+    /* Radii */
+    --radius-field: 14px;
+    --radius-row: 16px;
+    --radius-card: 24px;
+    --radius-sheet: 28px;
+
+    /* Blur */
+    --blur-glass: 20px;
+    --blur-nav: 24px;
+    --blur-sheet: 28px;
+
+    /* Shadows */
+    --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 24px 48px -24px rgb(0 0 0 / 0.9);
+    --shadow-glow: 0 10px 28px -10px rgb(255 255 255 / 0.4);
+
+    /* Easing */
+    --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    /* Animations */
+    --animate-sheet-in: sheet-in 0.32s var(--ease-soft);
+    --animate-pop-in: pop-in 0.22s var(--ease-soft);
+    --animate-fade-in: fade-in 0.25s ease-out;
+    --animate-settle: settle 0.5s var(--ease-soft);
+    --animate-breathe: breathe 2.4s ease-out 3; /* 3 pulses only (WCAG 2.2.2) */
+
+    @keyframes sheet-in {
+        from {
+            transform: translateY(100%);
+        }
+    }
+
+    @keyframes pop-in {
+        from {
+            transform: scale(0.94);
+            opacity: 0;
+        }
+    }
+
+    @keyframes fade-in {
+        from {
+            opacity: 0;
+        }
+    }
+
+    @keyframes settle {
+        from {
+            opacity: 0;
+            filter: blur(6px);
+            transform: translateY(6px);
+        }
+    }
+
+    @keyframes breathe {
+        0% {
+            box-shadow: 0 0 0 0 rgb(255 255 255 / 0.5);
+        }
+        100% {
+            box-shadow: 0 0 0 8px rgb(255 255 255 / 0);
+        }
+    }
+}
+
+/* Panel look without blur: over black the blur is not visible and costs performance on Android. */
+@utility panel {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0.025));
+    border: 1px solid var(--color-stroke);
+    box-shadow: var(--shadow-panel);
+}
+
+/* backdrop-filter is only used on 3 surfaces: the shift card, the nav and the dialogs. */
+@utility panel-glass {
+    background:
+        linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03)),
+        rgb(16 16 16 / 0.4);
+    border: 1px solid var(--color-stroke);
+    box-shadow: var(--shadow-panel);
+    -webkit-backdrop-filter: blur(var(--blur-glass));
+    backdrop-filter: blur(var(--blur-glass));
+
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        background: var(--color-surface);
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+        background: var(--color-surface);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+
+@utility glass-nav {
+    /* 0.78 opacity: below that, secondary text drops under 4.5:1 over a white button. */
+    background: rgb(22 22 22 / 0.78);
+    border: 1px solid var(--color-stroke);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.14),
+        0 18px 40px -12px rgb(0 0 0 / 0.95);
+    -webkit-backdrop-filter: blur(var(--blur-nav));
+    backdrop-filter: blur(var(--blur-nav));
+
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        background: var(--color-surface);
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+        background: var(--color-surface);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+
+@utility glass-sheet {
+    background: rgb(26 26 26 / 0.82);
+    border: 1px solid var(--color-stroke);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.14),
+        0 -20px 60px rgb(0 0 0 / 0.6);
+    -webkit-backdrop-filter: blur(var(--blur-sheet));
+    backdrop-filter: blur(var(--blur-sheet));
+
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        background: var(--color-surface);
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+        background: var(--color-surface);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+
+/* Units inside figures, e.g. the "h" in 1<small>h</small>. */
+@utility units {
+    font-family: var(--font-sans);
+    font-size: 0.42em;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--color-ink-muted);
+    margin-inline: 0.18em 0.4em;
+}
+
+@utility select-chevron {
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bdbdbd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 16px;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+@layer base {
+    :root {
+        color-scheme: dark;
+    }
+
+    html {
+        background: var(--color-canvas);
+        -webkit-text-size-adjust: 100%;
+    }
+
+    html:has(dialog[open]) {
+        overflow: hidden;
+    }
+
+    body {
+        min-height: 100dvh;
+        overflow-x: clip;
+        background:
+            radial-gradient(
+                    120% 520px at 50% -80px,
+                    var(--color-canvas-glow) 0%,
+                    var(--color-canvas-mid) 55%,
+                    transparent 100%
+                )
+                no-repeat,
+            var(--color-canvas);
+        color: var(--color-ink);
+        font-family: var(--font-sans);
+        font-size: 16px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-white);
+        outline-offset: 3px;
+    }
+}
+
+/* Crossfade between documents (CSS only). */
+@view-transition {
+    navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 0.18s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    @view-transition {
+        navigation: none;
+    }
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

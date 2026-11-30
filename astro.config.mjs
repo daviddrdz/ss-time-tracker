@@ -11,7 +11,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: 'script',
       workbox: {
-        globPatterns: ['**/*.{css,js,html,svg,png,ico,txt}'],
+        globPatterns: ['**/*.{css,js,html,svg,png,ico,txt,woff2}'],
         skipWaiting: true,
         clientsClaim: true
       },
@@ -19,8 +19,8 @@ export default defineConfig({
         name: 'Servicio Social Tracker',
         short_name: 'Servicio',
         description: 'Control de horas de servicio social',
-        theme_color: '#09090b',
-        background_color: '#09090b',
+        theme_color: '#000000',
+        background_color: '#000000',
         display: 'standalone',
         icons: [
           {
