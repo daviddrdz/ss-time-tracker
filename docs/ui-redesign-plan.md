@@ -123,7 +123,7 @@ Los IDs actuales se conservan. Solo cambia esto:
 ### Fase 1: Fundamentos
 - **Objetivo:** tokens, fuentes offline, fondo negro, encabezado compacto y safe areas.
 - **Archivos:** `global.css`, `BaseLayout.astro`, `TodayDate.astro`, `index.astro` (solo el encabezado), `astro.config.mjs`, `public/fonts/`.
-- [ ] Extraer las fuentes del prototipo (idénticas a las de Google Fonts, subconjunto latino):
+- [x] Extraer las fuentes del prototipo (idénticas a las de Google Fonts, subconjunto latino):
   ```bash
   mkdir -p public/fonts && python3 - <<'EOF'
   import base64, pathlib, re
@@ -133,14 +133,14 @@ Los IDs actuales se conservan. Solo cambia esto:
   pathlib.Path("public/fonts/spline-sans-mono.woff2").write_bytes(base64.b64decode(f["Spline Sans Mono"]))
   EOF
   ```
-- [ ] Licencias en `public/fonts/` desde `https://raw.githubusercontent.com/google/fonts/main/ofl/splinesans/OFL.txt` y `.../ofl/splinesansmono/OFL.txt`.
-- [ ] Tokens completos (§2), **sin** quitar la paleta por defecto. `woff2` en `globPatterns`. Colores `#000` en la PWA.
+- [x] Licencias en `public/fonts/` desde `https://raw.githubusercontent.com/google/fonts/main/ofl/splinesans/OFL.txt` y `.../ofl/splinesansmono/OFL.txt`.
+- [x] Tokens completos (§2), **sin** quitar la paleta por defecto. `woff2` en `globPatterns`. Colores `#000` en la PWA.
 - **Fuera de alcance:** la nav y los componentes.
 - **Aceptación:**
-  - [ ] `dist/sw.js` incluye los dos `.woff2`.
-  - [ ] Con `pnpm preview` sin conexión, la app carga con sus fuentes.
-  - [ ] Inicio muestra la fecha real.
-  - [ ] No hay scroll horizontal a 360px.
+  - [x] `dist/sw.js` incluye los dos `.woff2`.
+  - [x] Con `pnpm preview` sin conexión, la app carga con sus fuentes.
+  - [x] Inicio muestra la fecha real.
+  - [x] No hay scroll horizontal a 360px.
 - **Prompt:** `Lee docs/ui-redesign-plan.md y CLAUDE.md. Ejecuta solo la Fase 1.`
 
 ### Fase 2: Navegación inferior
@@ -246,7 +246,7 @@ Los IDs actuales se conservan. Solo cambia esto:
 
 | Fase | Estado | Fecha | Notas |
 |---|---|---|---|
-| 1. Fundamentos | Pendiente | | |
+| 1. Fundamentos | Hecha | 2026-11-30 | Se corrigió el registro del SW (no se cargaba `registerSW.js`). Falta la verificación manual común (ver §6). |
 | 2. Navegación | Pendiente | | |
 | 3. Primitivas | Pendiente | | |
 | 4. Turno y esfera | Pendiente | | |
@@ -259,6 +259,27 @@ Los IDs actuales se conservan. Solo cambia esto:
 ## 6. Notas entre fases
 
 _(Cada sesión anota aquí, con la fecha, los desvíos respecto al plan y los pendientes.)_
+
+### Fase 1 (2026-11-30)
+
+- **Service worker:** `@vite-pwa/astro` genera `registerSW.js`, pero no lo inyecta en las páginas de Astro, así que el SW nunca se registraba. `BaseLayout` ahora lo carga con `<script is:inline>`, solo en producción porque en `dev` no existe. Se descartó `virtual:pwa-register` porque sus tipos vienen de `vite-plugin-pwa`, que no es una dependencia directa.
+- **Fecha de Inicio:** `TodayDate` usa arreglos fijos de días y meses, porque `toLocaleDateString("es")` agrega una coma después del día. La Fase 6 necesita los nombres abreviados ("lun", "nov"): puede mover los arreglos a un helper en `lib/` y reutilizarlo aquí.
+- **Encabezado:** el slot `meta` cae en `subtitle` si no se pasa. La Fase 8 puede usar `subtitle` para "Para otra persona o un caso hipotético" y "Tu meta y tu jornada". El título usa `text-title lg:text-[40px]`, porque el prototipo lo sube a 40px desde 1024px.
+- **`wide`** ya existe en `BaseLayout` (`lg:max-w-270`, 1080px), pero `index.astro` todavía no lo usa: le toca a la Fase 5.
+- **Para la Fase 2:**
+  - `<Nav />` sigue arriba, dentro del contenedor de 560px.
+  - El padding inferior es solo `safe-area + 24px`. Al mover la nav hay que sumarle su alto (64px + 44px, como en `.page` del prototipo).
+  - `@view-transition` ya está activo, así que mientras exista el script de la burbuja hay animación de burbuja y luego crossfade.
+- **Tokens:**
+  - `text-data` no puede fijar la fuente: se usa `font-mono text-data`.
+  - Los `@keyframes` del `@theme` solo aparecen en el CSS cuando se usa su `animate-*`. Se comprobó compilando las utilidades con la API de Tailwind: las 6 `@utility`, con su `@supports`/`@media` anidados, compilan sin errores.
+- **Pendiente menor (no es de esta fase):** sin conexión, `/calculator/` y `/settings/` con barra final muestran Inicio (fallback de navegación de Workbox). Los enlaces de la nav no llevan barra final, así que no afecta el uso normal.
+- **Verificación manual pendiente:**
+  - registrar, editar y eliminar;
+  - comparar con el prototipo en DevTools;
+  - navegar con teclado;
+  - reduced motion;
+  - PWA instalada en un dispositivo real.
 
 ## 7. Riesgos
 
