@@ -146,13 +146,13 @@ Los IDs actuales se conservan. Solo cambia esto:
 ### Fase 2: Navegación inferior
 - **Depende de:** Fase 1.
 - **Archivos:** `Icon.astro`, `Nav.astro`, `BaseLayout.astro`.
-- [ ] Crear `Icon`.
-- [ ] Reescribir `Nav` (barra flotante a `12px + safe-area-inset-bottom`, `view-transition-name: nav`, `aria-current`).
-- [ ] Mover `<Nav />` al final.
+- [x] Crear `Icon`.
+- [x] Reescribir `Nav` (barra flotante a `12px + safe-area-inset-bottom`, `view-transition-name: nav`, `aria-current`).
+- [x] Mover `<Nav />` al final.
 - **Aceptación:**
-  - [ ] `grep -rn "nav-bubble\|data-nav-index" src` no devuelve nada.
+  - [x] `grep -rn "nav-bubble\|data-nav-index" src` no devuelve nada.
   - [ ] Navegar es inmediato y hay crossfade en Chrome (no en Firefox, ni con reduced motion).
-  - [ ] La nav no tapa el final del contenido.
+  - [x] La nav no tapa el final del contenido.
 - **Prompt:** `Lee docs/ui-redesign-plan.md y CLAUDE.md. Ejecuta solo la Fase 2.`
 
 ### Fase 3: Primitivas de UI
@@ -247,7 +247,7 @@ Los IDs actuales se conservan. Solo cambia esto:
 | Fase | Estado | Fecha | Notas |
 |---|---|---|---|
 | 1. Fundamentos | Hecha | 2026-11-30 | Se corrigió el registro del SW (no se cargaba `registerSW.js`). Falta la verificación manual común (ver §6). |
-| 2. Navegación | Pendiente | | |
+| 2. Navegación | Hecha | 2026-11-30 | Se agregó `scroll-padding-bottom` para que el foco no quede bajo la nav. Falta comprobar el crossfade y la verificación manual común (ver §6). |
 | 3. Primitivas | Pendiente | | |
 | 4. Turno y esfera | Pendiente | | |
 | 5. Progreso y layout | Pendiente | | |
@@ -280,6 +280,21 @@ _(Cada sesión anota aquí, con la fecha, los desvíos respecto al plan y los pe
   - navegar con teclado;
   - reduced motion;
   - PWA instalada en un dispositivo real.
+
+### Fase 2 (2026-11-30)
+
+- **`Icon`:** props `name` y `class` (por defecto `size-6`). Exporta el tipo `IconName` y siempre lleva `aria-hidden="true"`, así que el nombre accesible lo pone quien lo usa (por ejemplo, `IconButton` en la Fase 3).
+- **`Nav`:**
+  - Va al final del `<body>`, fuera del contenedor de 560px, y usa la utilidad `glass-nav`.
+  - Desvío: en lugar de `left: 50%` + `translateX(-50%)` + `width: min(...)`, se centra con `left`/`right` de `16px + safe area`, `max-w-105` y `mx-auto`. Da el mismo ancho; solo difiere si las safe areas izquierda y derecha no son iguales.
+- **Margen inferior:** `.page` usa `safe-area + 108px` (64 + 44, como el prototipo). La nav mide en realidad 66px; el contenido termina unos 30px por encima. Medido en Chromium headless a 360, 390 y 1280: sin solapamiento y sin scroll horizontal.
+- **Agregado (fuera del prototipo):** `<html>` lleva `scroll-pb-[calc(env(safe-area-inset-bottom,0px)+108px)]`, para que al tabular un campo no quede bajo la nav (WCAG 2.4.11).
+- **Para la Fase 3:** los inputs y selects actuales tienen `outline: none` en foco (usan `ring`). Al reescribirlos, que hereden el `:focus-visible` global.
+- **Para la Fase 9 (o antes, si se nota en iOS):** en `dist/_astro/*.css`, `glass-nav`, `glass-sheet` y `panel-glass` salen solo con `backdrop-filter`, sin `-webkit-backdrop-filter`: el build quita la declaración con prefijo aunque está en `global.css` (no se investigó si es Tailwind o el minificador). iOS 17 o anterior se quedaría sin blur (ver §7). No se tocó porque `global.css` no es de esta fase.
+- **Verificación manual pendiente:**
+  - crossfade en Chrome, y que no lo haya en Firefox ni con reduced motion;
+  - la nav sobre la barra de inicio de iOS (safe area real);
+  - comparar con el prototipo en DevTools.
 
 ## 7. Riesgos
 
