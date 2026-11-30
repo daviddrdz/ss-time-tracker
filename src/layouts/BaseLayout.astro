@@ -6,9 +6,18 @@ interface Props {
     title: string;
     heading: string;
     subtitle?: string;
+    /** Widens the content to 1080px from lg (two-column home). */
+    wide?: boolean;
 }
 
-const { title, heading, subtitle } = Astro.props;
+const { title, heading, subtitle, wide = false } = Astro.props;
+
+const pageClass = [
+    "pt-[calc(env(safe-area-inset-top,0px)+20px)]",
+    "pr-[calc(env(safe-area-inset-right,0px)+16px)]",
+    "pb-[calc(env(safe-area-inset-bottom,0px)+24px)]",
+    "pl-[calc(env(safe-area-inset-left,0px)+16px)]",
+].join(" ");
 ---
 
 <!doctype html>
@@ -17,25 +26,35 @@ const { title, heading, subtitle } = Astro.props;
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <title>{title}</title>
-        <meta name="theme-color" content="#09090b" />
+        <meta name="color-scheme" content="dark" />
+        <meta name="theme-color" content="#000000" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <link rel="preload" href="/fonts/spline-sans.woff2" as="font" type="font/woff2" crossorigin />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="apple-touch-icon" href="/icon-192x192.png" />
         <link rel="icon" href="/icon-192x192.png" />
+        {/* @vite-pwa/astro generates registerSW.js but does not inject it into Astro pages. */}
+        {import.meta.env.PROD && <script is:inline src="/registerSW.js"></script>}
     </head>
 
-    <body class="min-h-screen bg-zinc-950 text-white pt-[env(safe-area-inset-top)]">
-        <main class="mx-auto max-w-3xl p-6">
-            <Nav />
+    <body>
+        <div class={pageClass}>
+            <div class:list={["mx-auto max-w-140", { "lg:max-w-270": wide }]}>
+                <Nav />
 
-            <div class="mb-8 mt-2 text-center">
-                <h1 class="text-3xl font-bold tracking-tight">{heading}</h1>
-                {subtitle && <p class="mt-2 text-zinc-400">{subtitle}</p>}
+                <header class="mb-5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <h1 class="text-title lg:text-[40px]">{heading}</h1>
+                    <slot name="meta">
+                        {subtitle && <p class="text-label text-ink-muted">{subtitle}</p>}
+                    </slot>
+                </header>
+
+                <main>
+                    <slot />
+                </main>
             </div>
-
-            <slot />
-        </main>
+        </div>
     </body>
 </html>

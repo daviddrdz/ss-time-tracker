@@ -3,13 +3,11 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import CurrentShiftCard from "@/components/shifts/CurrentShiftCard.astro";
 import ProgressStats from "@/components/stats/ProgressStats.astro";
 import ShiftHistory from "@/components/shifts/ShiftHistory.astro";
+import TodayDate from "@/components/layout/TodayDate.astro";
 ---
 
-<BaseLayout
-    title="SS Time Tracker"
-    heading="SS Time Tracker"
-    subtitle="Control de horas de servicio social"
->
+<BaseLayout title="SS Time Tracker" heading="Hoy">
+    <TodayDate slot="meta" />
     <CurrentShiftCard />
     <ProgressStats />
     <ShiftHistory />

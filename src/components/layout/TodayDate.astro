@@ -1,0 +1,41 @@
+---
+// The build is static, so the date is filled in on the client.
+---
+
+<p id="today-date" class="min-h-[1.4em] text-label text-ink-muted"></p>
+
+<script>
+    import { $ } from "@/lib/dom";
+
+    // Fixed names so the text does not depend on how each browser formats dates
+    // (toLocaleDateString("es") adds a comma after the weekday).
+    const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+    const MONTHS = [
+        "enero",
+        "febrero",
+        "marzo",
+        "abril",
+        "mayo",
+        "junio",
+        "julio",
+        "agosto",
+        "septiembre",
+        "octubre",
+        "noviembre",
+        "diciembre",
+    ];
+
+    const dateEl = $<HTMLParagraphElement>("#today-date");
+
+    const render = (): void => {
+        const now = new Date();
+        dateEl.textContent = `${WEEKDAYS[now.getDay()]} ${now.getDate()} de ${MONTHS[now.getMonth()]}`;
+    };
+
+    render();
+
+    // The installed PWA can stay open across midnight.
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") render();
+    });
+</script>
