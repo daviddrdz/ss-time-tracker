@@ -15,13 +15,17 @@ const { title, heading, subtitle, wide = false } = Astro.props;
 const pageClass = [
     "pt-[calc(env(safe-area-inset-top,0px)+20px)]",
     "pr-[calc(env(safe-area-inset-right,0px)+16px)]",
-    "pb-[calc(env(safe-area-inset-bottom,0px)+24px)]",
+    // Nav height (64px) + 44px, as in .page of the prototype, so the fixed nav never covers the end of the content.
+    "pb-[calc(env(safe-area-inset-bottom,0px)+108px)]",
     "pl-[calc(env(safe-area-inset-left,0px)+16px)]",
 ].join(" ");
+
+// Keeps focused elements from scrolling under the fixed nav (WCAG 2.4.11).
+const htmlClass = "scroll-pb-[calc(env(safe-area-inset-bottom,0px)+108px)]";
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang="es" class={htmlClass}>
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -42,8 +46,6 @@ const pageClass = [
     <body>
         <div class={pageClass}>
             <div class:list={["mx-auto max-w-140", { "lg:max-w-270": wide }]}>
-                <Nav />
-
                 <header class="mb-5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                     <h1 class="text-title lg:text-[40px]">{heading}</h1>
                     <slot name="meta">
@@ -56,5 +58,7 @@ const pageClass = [
                 </main>
             </div>
         </div>
+
+        <Nav />
     </body>
 </html>
