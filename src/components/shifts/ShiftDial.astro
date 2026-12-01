@@ -1,0 +1,80 @@
+---
+import { DIAL_RADIUS, polar } from "@/lib/shiftDial";
+
+// Clock face behind the shift card's glass (geometry from docs/ui-prototypes/glass.html).
+// Marks and numerals are static; updateShiftDial only moves the arcs and the hand.
+const ticks = Array.from({ length: 60 }, (_, i) => {
+    const major = i % 5 === 0;
+    const [x1, y1] = polar(i * 6, major ? DIAL_RADIUS.tickMajor : DIAL_RADIUS.tickMinor);
+    const [x2, y2] = polar(i * 6, DIAL_RADIUS.tickOuter);
+
+    return { x1, y1, x2, y2, major };
+});
+
+const numerals = [12, 3, 6, 9].map((n, i) => {
+    const [x, y] = polar(i * 90, DIAL_RADIUS.numeral);
+    return { n, x, y };
+});
+---
+
+<!-- Extends past the card on the top and sides, and is clipped at its bottom edge so the dial never shows between panels. -->
+<div class="pointer-events-none absolute -inset-x-25 -top-30 bottom-0 -z-1 overflow-hidden" aria-hidden="true">
+    <div
+        class="absolute -top-10 -right-[18%] aspect-square w-3/4 rounded-full bg-[radial-gradient(closest-side,rgb(255_255_255/0.13),transparent)]"
+    >
+    </div>
+
+    <svg
+        class="absolute top-30 left-1/2 aspect-square w-[calc(100%-124px)] max-w-160 -translate-x-1/2 -translate-y-[3%] overflow-visible"
+        viewBox="-100 -100 200 200"
+        focusable="false"
+    >
+        {
+            ticks.map(({ x1, y1, x2, y2, major }) => (
+                <line
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke={major ? "#8f8f8f" : "#4d4d4d"}
+                    stroke-width={major ? 1.4 : 0.7}
+                    stroke-linecap="round"
+                />
+            ))
+        }
+        {
+            numerals.map(({ n, x, y }) => (
+                <text
+                    x={x}
+                    y={y}
+                    class="font-mono"
+                    fill="#5c5c5c"
+                    font-size="11"
+                    font-weight="300"
+                    text-anchor="middle"
+                    dominant-baseline="central"
+                >
+                    {n}
+                </text>
+            ))
+        }
+        <path
+            id="shift-dial-track"
+            display="none"
+            fill="none"
+            stroke="rgb(255 255 255 / 0.16)"
+            stroke-width="5"
+            stroke-linecap="round"
+        />
+        <path
+            id="shift-dial-done"
+            display="none"
+            fill="none"
+            stroke="rgb(255 255 255 / 0.8)"
+            stroke-width="5"
+            stroke-linecap="round"
+        />
+        <line id="shift-dial-hand" x1="0" y1="0" x2="0" y2="0" stroke="#d9d9d9" stroke-width="1.6" stroke-linecap="round" />
+        <circle r="2.6" fill="#d9d9d9" />
+    </svg>
+</div>

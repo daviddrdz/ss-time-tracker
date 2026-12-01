@@ -1,85 +1,152 @@
 ---
-import Field from "@/components/ui/Field.astro";
+import Panel from "@/components/ui/Panel.astro";
+import PanelHeader from "@/components/ui/PanelHeader.astro";
+import Tag from "@/components/ui/Tag.astro";
+import ProgressBar from "@/components/ui/ProgressBar.astro";
 import HoursSelect from "@/components/ui/HoursSelect.astro";
 import Button from "@/components/ui/Button.astro";
+import ShiftDial from "@/components/shifts/ShiftDial.astro";
+
+// Figures settle when a shift is registered (.is-stamped) and turn muted without a shift.
+const figureState = "group-data-[state=idle]:text-ink-muted group-[.is-stamped]:animate-settle";
 ---
 
-<section class="mt-4">
-    <h2 class="mb-3 text-xl font-bold">Turno de hoy</h2>
+<div class="relative isolate">
+    <ShiftDial />
 
-    <div class="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 p-6 space-y-6">
+    <Panel glass id="shift-card" data-state="idle" aria-labelledby="shift-title" class="group">
+        <PanelHeader title="Turno de hoy" titleId="shift-title">
+            <Tag id="shift-tag">Sin turno</Tag>
+        </PanelHeader>
 
-        <div class="grid grid-cols-2 gap-4">
-
-            <Field label="Horas de jornada" labelFor="shift-hours-select">
-                <HoursSelect id="shift-hours-select" />
-            </Field>
-
-            <div class="flex flex-col gap-2">
-                <span class="text-sm text-zinc-400">Tiempo restante</span>
-                <div class="flex h-10 w-full items-center justify-center rounded-lg border 
-                            border-zinc-700 bg-zinc-800 px-3 py-2 text-white">
-                    <span id="time-remaining-display" class="font-mono text-base font-medium tracking-wide">
-                        00:00
-                    </span>
-                </div>
-            </div>
-
-        </div>
-
-        <div class="rounded-lg border border-zinc-800 bg-zinc-950/50 p-4 text-center">
-            <p class="text-sm text-zinc-400">Hora de salida</p>
-                <span id="clock-out-display" class="text-6xl font-bold font-mono">
+        <div class="px-5 pt-4">
+            <p class="text-label text-ink-muted">Sales a las</p>
+            <p
+                id="clock-out-display"
+                class:list={["mt-1 -ml-[0.04em] font-mono text-display tabular-nums", figureState]}
+            >
                 --:--
-            </span>
+            </p>
         </div>
 
-        <Button id="register-button" class="w-full">Registrar entrada</Button>
-    </div>
+        <div class="px-5 pt-4">
+            <p class="text-label text-ink-muted">Te faltan</p>
+            <p
+                id="time-remaining-display"
+                class:list={["mt-1 font-mono text-figure tabular-nums [&_small]:units", figureState]}
+            >
+                --
+            </p>
+        </div>
 
-</section>
+        <div class="px-5 pt-5.5">
+            <ProgressBar
+                id="shift-progress"
+                fillId="shift-progress-fill"
+                label="Avance del turno"
+                size="sm"
+                ticksId="shift-ticks"
+            />
+            <div class="mt-2.5 flex justify-between gap-3 font-mono text-data text-ink-muted">
+                <span id="shift-start-label">Entrada</span>
+                <span id="shift-end-label">Salida</span>
+            </div>
+            <p id="shift-hint" class="mt-3.5 text-label text-ink-muted">
+                Registra tu entrada al llegar y aquí verás a qué hora sales.
+            </p>
+        </div>
+
+        <div class="mx-5 mt-4.5 flex items-center justify-between gap-3 border-t border-hairline pt-4">
+            <label for="shift-hours-select" class="text-[15px]">Jornada de hoy</label>
+            <HoursSelect id="shift-hours-select" class="w-auto! min-w-[9.5em]!" />
+        </div>
+
+        <div class="px-5 pt-4 pb-5">
+            <Button id="register-button" size="lg" class="w-full">Registrar entrada</Button>
+        </div>
+    </Panel>
+</div>
 
 <script>
     import { getSettings } from "@/config/settings";
-    import {
-        MS_PER_MINUTE,
-        formatTime,
-        getActiveShift,
-        getMinutesToReach,
-        splitMinutes,
-        startOfMinute,
-    } from "@/lib/shifts";
+    import { MS_PER_MINUTE, formatTime, getActiveShift, getMinutesToReach, startOfMinute } from "@/lib/shifts";
     import { loadShifts, saveShifts, SHIFT_UPDATED_EVENT } from "@/lib/storage";
+    import { renderDuration } from "@/lib/durationDisplay";
+    import { updateShiftDial } from "@/lib/shiftDial";
     import { $ } from "@/lib/dom";
 
-    const clockOutDisplay = $<HTMLSpanElement>("#clock-out-display");
+    const shiftCard = $<HTMLElement>("#shift-card");
+    const shiftTag = $<HTMLSpanElement>("#shift-tag");
+    const clockOutDisplay = $<HTMLParagraphElement>("#clock-out-display");
+    const timeRemainingDisplay = $<HTMLParagraphElement>("#time-remaining-display");
+    const shiftProgress = $<HTMLDivElement>("#shift-progress");
+    const shiftProgressFill = $<HTMLDivElement>("#shift-progress-fill");
+    const shiftTicks = $<HTMLDivElement>("#shift-ticks");
+    const shiftStartLabel = $<HTMLSpanElement>("#shift-start-label");
+    const shiftEndLabel = $<HTMLSpanElement>("#shift-end-label");
+    const shiftHint = $<HTMLParagraphElement>("#shift-hint");
     const shiftHoursSelect = $<HTMLSelectElement>("#shift-hours-select");
     const registerButton = $<HTMLButtonElement>("#register-button");
-    const timeRemainingDisplay = $<HTMLSpanElement>("#time-remaining-display");
 
-    const formatRemaining = (totalMinutes: number): string => {
-        const { hours, minutes } = splitMinutes(totalMinutes);
-        return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-    };
+    /** One tick per full hour before the clock-out, positioned along the ruler. */
+    const createTicks = (minutesToReach: number): HTMLSpanElement[] =>
+        Array.from({ length: Math.floor((minutesToReach - 1) / 60) }, (_, i) => {
+            const tick = document.createElement("span");
+            tick.style.left = `${(((i + 1) * 60) / minutesToReach) * 100}%`;
+            return tick;
+        });
 
     const render = () => {
         const activeShift = getActiveShift(loadShifts());
+        const isActive = activeShift !== undefined;
+
+        shiftCard.dataset.state = isActive ? "active" : "idle";
+        shiftTag.textContent = isActive ? "En curso" : "Sin turno";
+        // Forced toggles leave an existing attribute alone, so the dot only pulses when a shift starts.
+        shiftTag.toggleAttribute("data-active", isActive);
+        shiftTag.toggleAttribute("data-live", isActive);
+        shiftHint.hidden = isActive;
 
         if (!activeShift) {
             registerButton.textContent = "Registrar entrada";
             clockOutDisplay.textContent = "--:--";
-            timeRemainingDisplay.textContent = "00:00";
+            timeRemainingDisplay.textContent = "--";
+            shiftStartLabel.textContent = "Entrada";
+            shiftEndLabel.textContent = "Salida";
+            shiftProgressFill.style.width = "0%";
+            shiftProgress.setAttribute("aria-valuenow", "0");
+            shiftProgress.removeAttribute("aria-valuetext");
+            shiftTicks.replaceChildren();
+            updateShiftDial(null);
             return;
         }
 
+        const now = Date.now();
+        const startedAt = Date.parse(activeShift.startedAt);
         const plannedHours = activeShift.plannedHours ?? Number(shiftHoursSelect.value);
         const minutesToReach = getMinutesToReach(plannedHours, getSettings().minMinutesToRound);
-        const clockOut = Date.parse(activeShift.startedAt) + minutesToReach * MS_PER_MINUTE;
-        const remainingMinutes = Math.max(0, Math.ceil((clockOut - Date.now()) / MS_PER_MINUTE));
+        const clockOut = startedAt + minutesToReach * MS_PER_MINUTE;
+        const remainingMinutes = Math.max(0, Math.ceil((clockOut - now) / MS_PER_MINUTE));
+        const percent = Math.min(100, Math.max(0, ((now - startedAt) / (clockOut - startedAt)) * 100));
+        const roundedPercent = String(Math.round(percent));
 
         registerButton.textContent = "Registrar salida";
         clockOutDisplay.textContent = formatTime(new Date(clockOut));
-        timeRemainingDisplay.textContent = formatRemaining(remainingMinutes);
+        renderDuration(timeRemainingDisplay, remainingMinutes);
+        shiftStartLabel.textContent = `Entraste ${formatTime(new Date(startedAt))}`;
+        shiftEndLabel.textContent = formatTime(new Date(clockOut));
+        shiftProgressFill.style.width = `${percent}%`;
+        shiftProgress.setAttribute("aria-valuenow", roundedPercent);
+        shiftProgress.setAttribute("aria-valuetext", `${roundedPercent} % del turno`);
+        shiftTicks.replaceChildren(...createTicks(minutesToReach));
+        updateShiftDial({ start: new Date(startedAt), clockOut: new Date(clockOut), now: new Date(now) });
+    };
+
+    /** Replays the settle animation. Only called when registering, never from render(). */
+    const stamp = () => {
+        shiftCard.classList.remove("is-stamped");
+        void shiftCard.offsetWidth;
+        shiftCard.classList.add("is-stamped");
     };
 
     shiftHoursSelect.value = String(
@@ -103,6 +170,7 @@ import Button from "@/components/ui/Button.astro";
         }
 
         saveShifts(shifts);
+        stamp();
     });
 
     shiftHoursSelect.addEventListener("change", () => {
@@ -119,6 +187,11 @@ import Button from "@/components/ui/Button.astro";
         if (!document.hidden) render();
     });
     setInterval(render, 30_000);
-    render();
-</script>
 
+    // The bars fill once on load: .is-loading pins them at 0 for the first render, then the
+    // CSS transition runs when it is removed. Later renders only move them from their last value.
+    const root = document.documentElement;
+    root.classList.add("is-loading");
+    render();
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("is-loading")));
+</script>
