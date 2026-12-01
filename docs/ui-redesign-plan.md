@@ -51,7 +51,7 @@ Cada fase se ejecuta en una sesión nueva. Antes de empezar, lee este archivo co
 - **La esfera:**
   - Las marcas se generan estáticas en el frontmatter de Astro; el script solo mueve los arcos y la aguja.
   - Se recorta en el borde inferior de la tarjeta.
-  - El `body` lleva `overflow-x: clip`.
+  - El contenedor `.page` de `BaseLayout` lleva `overflow-x: clip` (en el `body` no basta: ver §6, Fase 4).
 
 ## 2. Implementación
 
@@ -170,13 +170,13 @@ Los IDs actuales se conservan. Solo cambia esto:
 ### Fase 4: Turno de hoy y esfera
 - **Depende de:** Fase 3.
 - **Archivos:** `CurrentShiftCard.astro`, `ShiftDial.astro`, `lib/shiftDial.ts`.
-- [ ] Markup del prototipo, con el estado vacío incluido.
-- [ ] Cambios de script de §3.
-- [ ] La esfera sigue las reglas de §1.
+- [x] Markup del prototipo, con el estado vacío incluido.
+- [x] Cambios de script de §3.
+- [x] La esfera sigue las reglas de §1.
 - **Aceptación:**
-  - [ ] Funcionan los estados activo y sin turno.
-  - [ ] Cambiar la jornada actualiza la salida, la barra y el arco.
-  - [ ] La esfera no asoma bajo la tarjeta, no tapa el encabezado y no causa scroll horizontal.
+  - [x] Funcionan los estados activo y sin turno.
+  - [x] Cambiar la jornada actualiza la salida, la barra y el arco.
+  - [x] La esfera no asoma bajo la tarjeta, no tapa el encabezado y no causa scroll horizontal.
 - **Prompt:** `Lee docs/ui-redesign-plan.md y CLAUDE.md. Ejecuta solo la Fase 4.`
 
 ### Fase 5: Progreso, Proyección y layout de Inicio
@@ -249,7 +249,7 @@ Los IDs actuales se conservan. Solo cambia esto:
 | 1. Fundamentos | Hecha | 2026-11-30 | Se corrigió el registro del SW (no se cargaba `registerSW.js`). Falta la verificación manual común (ver §6). |
 | 2. Navegación | Hecha | 2026-11-30 | Se agregó `scroll-padding-bottom` para que el foco no quede bajo la nav. Falta comprobar el crossfade y la verificación manual común (ver §6). |
 | 3. Primitivas | Hecha | 2026-11-30 | Se agregó `FieldError`. Verificado en Chromium headless con una página temporal (ya borrada). Falta la verificación manual común (ver §6). |
-| 4. Turno y esfera | Pendiente | | |
+| 4. Turno y esfera | Hecha | 2026-12-01 | Se agregó `overflow-x-clip` a `.page` en `BaseLayout` (fuera de la fase). Verificado en Chromium headless con datos de prueba. Falta la verificación manual común (ver §6). |
 | 5. Progreso y layout | Pendiente | | |
 | 6. Historial | Pendiente | | |
 | 7. Diálogos | Pendiente | | |
@@ -322,6 +322,30 @@ _(Cada sesión anota aquí, con la fecha, los desvíos respecto al plan y los pe
   - foco con teclado en las páginas reales;
   - selects nativos en iOS y Android (chevron, sin zoom al enfocar);
   - comparar con el prototipo en DevTools.
+
+### Fase 4 (2026-12-01)
+
+- **Cómo se verificó:** `pnpm preview` y Chromium headless con un perfil temporal (ya borrado), zona horaria `America/Mexico_City`, `Date` simulado y `localStorage` sembrado por CDP. Se probaron: sin turno, turno recién iniciado, salida ya superada, turno que cruza la medianoche, turno sin `plannedHours`, `minMinutesToRound` 0, 31 y 60, jornada de 12 h con 60, y entrada en el futuro. También: cambiar la jornada, registrar salida y entrada, los renders por evento, `storage` y `visibilitychange`, reduced motion, el foco con Tab y capturas a 360, 390 y 1280 comparadas con el prototipo.
+- **Fuera de la fase: `BaseLayout.astro`.** Con `overflow-x: clip` solo en el `body`, en móvil el viewport de layout se ensanchaba a 444px a 360 (el fondo de la esfera sobresale 100px de la tarjeta): el `overflow` del `body` se propaga al viewport y no evita que se ensanche. Se agregó `overflow-x-clip` al contenedor `.page`, como `.page` en el prototipo. La regla del `body` en `global.css` se dejó igual. §1 se actualizó.
+- **APIs:**
+  - `ShiftDial.astro` no tiene props. Va antes de la tarjeta, dentro de un envoltorio `relative isolate`. IDs: `#shift-dial-track`, `#shift-dial-done` y `#shift-dial-hand`.
+  - `lib/shiftDial.ts` exporta `polar()`, `DIAL_RADIUS` (también los usa el frontmatter) y `updateShiftDial({ start, clockOut, now } | null)`, con `Date`. Con `null` solo mueve la aguja a la hora actual y oculta los arcos.
+- **Desvío del prototipo (arco recorrido):** el arco recorrido es `ángulo del turno × avance`, con el avance limitado a 0–1, y no va de la entrada a la hora actual. Así no se pasa de la salida ni da la vuelta después de 12 h. El arco de fondo se limita a 359.9° (jornada de 12 h con `minMinutesToRound = 60`). En los demás casos es idéntico.
+- **Comportamiento:**
+  - El markup inicial es el estado vacío (`data-state="idle"`, "Sin turno", `Registrar entrada`). El script lo cambia en el primer `render()`.
+  - `data-active` y `data-live` del tag se ponen con `toggleAttribute(…, force)`: el punto pulsa solo al iniciar un turno, no en cada `render()`.
+  - `is-stamped` se reinicia solo en el `click` de registrar (después de `saveShifts`). La animación `settle` está en `#clock-out-display` y `#time-remaining-display` con `group-[.is-stamped]:`.
+  - Con la salida ya superada se ve "0min", la barra al 100 %, el arco completo y la tag "En curso", como en el prototipo.
+  - Al registrar la salida, la regla baja a 0 con la transición de 0.9 s (es la transición normal de `ProgressBar`, no la de carga).
+- **Para la Fase 5:**
+  - `is-loading` lo maneja el script de `CurrentShiftCard`, solo al iniciar: lo agrega a `<html>`, ejecuta el primer `render()` y lo quita tras dos `requestAnimationFrame`. `ProgressStats` debe repetir lo mismo en su script (es idempotente). Los renders posteriores mueven las barras desde su valor anterior, sin volver a 0.
+  - En dos columnas (desde 1024px), el fondo de la esfera sobresale 100px a la derecha y queda detrás del Historial, cuyo panel es translúcido. Ocurre igual en el prototipo; revísalo al hacer el grid.
+- **Verificación manual pendiente:**
+  - registrar entrada y salida con la hora real y ver el "settle" y el pulso;
+  - blur de la tarjeta sobre la esfera en Android de gama media e iOS (ver §7);
+  - lector de pantalla: la regla anuncia "N % del turno" y la esfera se ignora;
+  - comparar con el prototipo en DevTools en tu navegador;
+  - editar, eliminar, calcular y guardar ajustes (no cambian en esta fase).
 
 ## 7. Riesgos
 
