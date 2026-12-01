@@ -13,6 +13,9 @@ interface Props {
 const { title, heading, subtitle, wide = false } = Astro.props;
 
 const pageClass = [
+    // Clips the shift dial, which extends past the card. On <body> it is not enough: body overflow
+    // propagates to the viewport, and mobile browsers still widen the layout viewport to fit the content.
+    "overflow-x-clip",
     "pt-[calc(env(safe-area-inset-top,0px)+20px)]",
     "pr-[calc(env(safe-area-inset-right,0px)+16px)]",
     // Nav height (64px) + 44px, as in .page of the prototype, so the fixed nav never covers the end of the content.
