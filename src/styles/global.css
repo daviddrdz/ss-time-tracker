@@ -17,7 +17,8 @@
 
 /* Values come from the :root of docs/ui-prototypes/glass.html. */
 @theme {
-    /* Colors. The default palette stays until phase 9. */
+    /* Colors. Only this palette exists: the Tailwind defaults are removed first. */
+    --color-*: initial;
     --color-canvas: #000000;
     --color-canvas-glow: #222222;
     --color-canvas-mid: #0b0b0b;
