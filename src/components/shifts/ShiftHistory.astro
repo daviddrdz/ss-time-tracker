@@ -1,5 +1,6 @@
 ---
 import ShiftEditDialog from "@/components/shifts/ShiftEditDialog.astro";
+import DeleteConfirmDialog from "@/components/shifts/DeleteConfirmDialog.astro";
 import Panel from "@/components/ui/Panel.astro";
 import Tag from "@/components/ui/Tag.astro";
 import Icon from "@/components/ui/Icon.astro";
@@ -8,7 +9,8 @@ import Icon from "@/components/ui/Icon.astro";
 <section aria-labelledby="history-title">
     <!-- Section header outside the card (PanelHeader only covers headers inside a panel). -->
     <div class="flex items-baseline justify-between gap-3 px-1 pt-1 pb-2.5">
-        <h2 id="history-title" class="text-heading">Historial</h2>
+        <!-- tabindex="-1": receives the focus after deleting the last shift. -->
+        <h2 id="history-title" tabindex="-1" class="text-heading">Historial</h2>
         <span id="history-count" class="text-label text-ink-muted"></span>
     </div>
 
@@ -52,6 +54,7 @@ import Icon from "@/components/ui/Icon.astro";
 </template>
 
 <ShiftEditDialog />
+<DeleteConfirmDialog />
 
 <script>
     import { initShiftHistory } from "@/lib/shiftHistory";

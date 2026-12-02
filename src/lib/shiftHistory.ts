@@ -1,9 +1,11 @@
 import type { Shift } from "@/types/shift";
-import { formatTime, getShiftMinutes, startOfMinute } from "@/lib/shifts";
+import { countShiftHours, formatTime, getShiftMinutes, startOfMinute } from "@/lib/shifts";
 import { loadShifts, saveShifts, SHIFT_UPDATED_EVENT } from "@/lib/storage";
+import { getSettings } from "@/config/settings";
 import { $ } from "@/lib/dom";
 import { formatShortDate } from "@/lib/dateNames";
 import { renderDuration } from "@/lib/durationDisplay";
+import { showError } from "@/lib/fieldError";
 
 const MS_PER_DAY = 24 * 60 * 60_000;
 
@@ -40,20 +42,73 @@ const fromDateAndTime = (dateValue: string, timeValue: string): string | null =>
     return Number.isNaN(date.getTime()) ? null : startOfMinute(date).toISOString();
 };
 
+const formatHours = (hours: number): string => `${hours} ${hours === 1 ? "hora" : "horas"}`;
+
+/**
+ * Delete confirmation text. The hours match how much the completed hours drop:
+ * getTotalHours adds countShiftHours for each finished shift and skips the one in progress.
+ */
+const getDeleteMessage = (shift: Shift): string => {
+    const date = formatShortDate(new Date(shift.startedAt));
+    const minutes = getShiftMinutes(shift);
+    if (minutes === null) return `Se borrará el turno en curso del ${date}. No se puede deshacer.`;
+
+    const hours = countShiftHours(minutes, getSettings().minMinutesToRound);
+    if (hours === 0) return `Se borrará el turno del ${date}. No cambia tu progreso. No se puede deshacer.`;
+
+    const verb = hours === 1 ? "restará" : "restarán";
+    return `Se borrará el turno del ${date} y se ${verb} ${formatHours(hours)} de tu progreso. No se puede deshacer.`;
+};
+
+const isOutside = (dialog: HTMLDialogElement, event: MouseEvent): boolean => {
+    const rect = dialog.getBoundingClientRect();
+    return (
+        event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom
+    );
+};
+
+/**
+ * Closes a modal dialog when a tap starts and ends on its backdrop. Clicks on the backdrop target the
+ * dialog itself, but so do a drag that starts inside and ends outside, and a click on its scrollbar.
+ */
+const closeOnBackdrop = (dialog: HTMLDialogElement): void => {
+    let startedOutside = false;
+
+    dialog.addEventListener("pointerdown", (event) => {
+        startedOutside = event.target === dialog && isOutside(dialog, event);
+    });
+
+    dialog.addEventListener("click", (event) => {
+        if (startedOutside && event.target === dialog && isOutside(dialog, event)) dialog.close("cancel");
+        startedOutside = false;
+    });
+};
+
+/** Delay between clearing and rewriting a repeated error, so screen readers announce it again. */
+const REANNOUNCE_DELAY_MS = 100;
+
 export const initShiftHistory = (): void => {
     const historyList = $<HTMLUListElement>("#history-list");
     const historyCount = $<HTMLSpanElement>("#history-count");
     const emptyMessage = $<HTMLDivElement>("#history-empty-message");
     const rowTemplate = $<HTMLTemplateElement>("#shift-row-template");
 
+    const historyTitle = $<HTMLHeadingElement>("#history-title");
+
     const editDialog = $<HTMLDialogElement>("#edit-dialog");
     const editForm = $<HTMLFormElement>("#edit-form");
+    const editSubtitle = $<HTMLParagraphElement>("#edit-dialog-subtitle");
+    const editCloseButton = $<HTMLButtonElement>("#edit-close-button");
     const editIdInput = $<HTMLInputElement>("#edit-id-input");
     const editStartDateInput = $<HTMLInputElement>("#edit-start-date-input");
     const editStartTimeInput = $<HTMLInputElement>("#edit-start-time-input");
     const editEndDateInput = $<HTMLInputElement>("#edit-end-date-input");
     const editEndTimeInput = $<HTMLInputElement>("#edit-end-time-input");
+    const editError = $<HTMLParagraphElement>("#edit-error");
     const deleteButton = $<HTMLButtonElement>("#delete-shift-button");
+
+    const deleteConfirmDialog = $<HTMLDialogElement>("#delete-confirm-dialog");
+    const deleteConfirmText = $<HTMLParagraphElement>("#delete-confirm-text");
 
     const createShiftRow = (shift: Shift): DocumentFragment => {
         const row = document.importNode(rowTemplate.content, true);
@@ -87,6 +142,42 @@ export const initShiftHistory = (): void => {
         historyList.replaceChildren(...shifts.map(createShiftRow));
     };
 
+    // ---- Edit dialog ----
+
+    /** Shift whose row gets the focus when the edit dialog closes (`null`: the history title). */
+    let returnFocusTo: string | null = null;
+    let errorTimer: number | undefined;
+
+    /**
+     * Shows the shared error (empty message hides it). role="alert" only announces changes, so a repeated
+     * message is cleared first and written again after a short delay. The height is kept meanwhile so the
+     * buttons below do not jump.
+     */
+    const setEditError = (message: string, inputs: HTMLInputElement[] = []): void => {
+        window.clearTimeout(errorTimer);
+        editError.style.minHeight = "";
+
+        const msgEl = $<HTMLElement>("[data-msg]", editError);
+        if (!message || editError.hidden || msgEl.textContent !== message) {
+            showError(editError, message, inputs);
+            return;
+        }
+
+        editError.style.minHeight = `${editError.offsetHeight}px`;
+        msgEl.textContent = "";
+        errorTimer = window.setTimeout(() => {
+            editError.style.minHeight = "";
+            showError(editError, message, inputs);
+        }, REANNOUNCE_DELAY_MS);
+    };
+
+    const focusRow = (shiftId: string | null): void => {
+        const row = shiftId
+            ? historyList.querySelector<HTMLButtonElement>(`button[data-shift-id="${CSS.escape(shiftId)}"]`)
+            : null;
+        (row ?? historyTitle).focus();
+    };
+
     const openEditDialog = (shift: Shift): void => {
         const start = new Date(shift.startedAt);
         const end = shift.endedAt ? new Date(shift.endedAt) : null;
@@ -97,14 +188,10 @@ export const initShiftHistory = (): void => {
         editEndDateInput.value = end ? toDateValue(end) : "";
         editEndTimeInput.value = end ? formatTime(end) : "";
         editStartDateInput.dataset.previous = editStartDateInput.value;
-        editEndTimeInput.setCustomValidity("");
+        editSubtitle.textContent = `${formatShortDate(start)}, ${formatRange(shift).toLowerCase()}`;
+        setEditError("");
+        returnFocusTo = shift.id;
         editDialog.showModal();
-    };
-
-    const rejectEnd = (event: SubmitEvent, message: string): void => {
-        event.preventDefault();
-        editEndTimeInput.setCustomValidity(message);
-        editEndTimeInput.reportValidity();
     };
 
     historyList.addEventListener("click", (event) => {
@@ -117,7 +204,9 @@ export const initShiftHistory = (): void => {
         if (shift) openEditDialog(shift);
     });
 
-    editForm.addEventListener("input", () => editEndTimeInput.setCustomValidity(""));
+    editForm.addEventListener("input", () => {
+        if (!editError.hidden) setEditError("");
+    });
 
     // Keep the end date on the same day as the start unless the user chose a different one.
     editStartDateInput.addEventListener("change", () => {
@@ -134,6 +223,7 @@ export const initShiftHistory = (): void => {
         }
     });
 
+    // The form is novalidate: every rule below shows its message in #edit-error and keeps the dialog open.
     editForm.addEventListener("submit", (event) => {
         const isSave = event.submitter instanceof HTMLButtonElement && event.submitter.value === "save";
         if (!isSave) return;
@@ -147,19 +237,25 @@ export const initShiftHistory = (): void => {
         const endedAt = editEndTimeInput.value
             ? fromDateAndTime(editEndDateInput.value || editStartDateInput.value, editEndTimeInput.value)
             : null;
+
         if (!startedAt) {
             event.preventDefault();
+            const startInputs = [editStartDateInput, editStartTimeInput];
+            const missing = startInputs.filter((input) => !input.value);
+            setEditError("Indica la fecha y la hora de entrada.", missing.length > 0 ? missing : startInputs);
             return;
         }
 
         const hasOtherActiveShift = shifts.some((s) => s.endedAt === null && s.id !== shift.id);
         if (!endedAt && hasOtherActiveShift) {
-            rejectEnd(event, "Ya hay otro turno en curso. Registra su salida primero.");
+            event.preventDefault();
+            setEditError("Ya hay otro turno en curso. Registra su salida primero.", [editEndTimeInput]);
             return;
         }
 
         if (endedAt && Date.parse(endedAt) <= Date.parse(startedAt)) {
-            rejectEnd(event, "La salida debe ser posterior a la entrada.");
+            event.preventDefault();
+            setEditError("La salida debe ser posterior a la entrada.", [editEndDateInput, editEndTimeInput]);
             return;
         }
 
@@ -169,14 +265,43 @@ export const initShiftHistory = (): void => {
         saveShifts(shifts);
     });
 
-    deleteButton.addEventListener("click", () => {
-        const message = "¿Estás seguro de que deseas eliminar este turno? Se restarán las horas de tus estadísticas.";
-        if (!confirm(message)) return;
+    editCloseButton.addEventListener("click", () => editDialog.close("cancel"));
 
-        const remainingShifts = loadShifts().filter((s) => s.id !== editIdInput.value);
-        saveShifts(remainingShifts);
+    // Rows are rebuilt on every render, so the browser may return the focus to a detached button.
+    editDialog.addEventListener("close", () => {
+        setEditError("");
+        focusRow(returnFocusTo);
+    });
+
+    // ---- Delete confirmation ----
+
+    deleteButton.addEventListener("click", () => {
+        const shift = loadShifts().find((s) => s.id === editIdInput.value);
+        if (!shift) return;
+
+        deleteConfirmText.textContent = getDeleteMessage(shift);
+        deleteConfirmDialog.returnValue = "";
+        deleteConfirmDialog.showModal();
+    });
+
+    // Cancel, Esc and the backdrop return to the edit dialog with its values; "Eliminar" closes both.
+    deleteConfirmDialog.addEventListener("close", () => {
+        if (deleteConfirmDialog.returnValue !== "confirm") {
+            deleteButton.focus();
+            return;
+        }
+
+        const shiftId = editIdInput.value;
+        const rows = [...historyList.querySelectorAll<HTMLButtonElement>("button[data-shift-id]")];
+        const index = rows.findIndex((row) => row.dataset.shiftId === shiftId);
+        returnFocusTo = (rows[index + 1] ?? rows[index - 1])?.dataset.shiftId ?? null;
+
+        saveShifts(loadShifts().filter((s) => s.id !== shiftId));
         editDialog.close();
     });
+
+    closeOnBackdrop(editDialog);
+    closeOnBackdrop(deleteConfirmDialog);
 
     renderHistory();
     window.addEventListener(SHIFT_UPDATED_EVENT, renderHistory);

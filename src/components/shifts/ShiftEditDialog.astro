@@ -1,48 +1,69 @@
 ---
-import Field from "@/components/ui/Field.astro";
 import Input from "@/components/ui/Input.astro";
 import Button from "@/components/ui/Button.astro";
+import IconButton from "@/components/ui/IconButton.astro";
+import FieldError from "@/components/ui/FieldError.astro";
 ---
 
-<dialog id="edit-dialog" class="m-auto w-[90%] max-w-sm rounded-xl border border-zinc-800 bg-zinc-900 p-0 text-white shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm">
-    <form id="edit-form" method="dialog" class="p-6 space-y-4">
-        <h3 class="text-xl font-bold">Detalles del turno</h3>
+<!-- Bottom sheet on mobile, centered dialog from sm. The script handles validation, closing and focus. -->
+<dialog
+    id="edit-dialog"
+    aria-labelledby="edit-dialog-title"
+    class:list={[
+        // Preflight resets the UA margin: auto, so it is set here (bottom-anchored until sm).
+        "glass-sheet m-auto mb-0 w-full max-w-140 overflow-auto p-0 text-ink sm:mb-auto",
+        "max-h-[calc(100dvh-env(safe-area-inset-top,0px)-16px)]",
+        // glass-sheet sets the full border, so removing the bottom one needs !.
+        "rounded-t-sheet max-sm:border-b-0! sm:rounded-sheet",
+        "open:animate-sheet-in sm:open:animate-pop-in",
+        "backdrop:bg-black/60 motion-safe:backdrop:animate-fade-in",
+    ]}
+>
+    <form
+        id="edit-form"
+        method="dialog"
+        novalidate
+        class:list={[
+            "grid gap-4 px-5 pt-2.5 pb-[calc(20px+env(safe-area-inset-bottom,0px))]",
+            // Drag handle (decorative), only on the bottom sheet.
+            "before:h-1 before:w-10 before:justify-self-center before:rounded-[2px] before:bg-white/25 sm:before:hidden",
+        ]}
+    >
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <h2 id="edit-dialog-title" class="text-sheet-title">Editar turno</h2>
+                <p id="edit-dialog-subtitle" class="text-label text-ink-muted"></p>
+            </div>
+            <!-- type="button": as the first submit button it would be the default one, and Enter would close without saving. -->
+            <IconButton id="edit-close-button" icon="close" label="Cerrar" />
+        </div>
 
         <input type="hidden" id="edit-id-input" />
 
-        <div class="grid grid-cols-2 gap-3">
-            <Field label="Fecha de entrada" labelFor="edit-start-date-input">
-                <Input type="date" id="edit-start-date-input" required />
-            </Field>
+        <fieldset class="grid min-w-0 grid-cols-2 gap-2">
+            <legend class="mb-2 text-label text-ink-muted">Entrada</legend>
+            <label class="sr-only" for="edit-start-date-input">Fecha de entrada</label>
+            <Input type="date" id="edit-start-date-input" required aria-describedby="edit-error" />
+            <label class="sr-only" for="edit-start-time-input">Hora de entrada</label>
+            <Input type="time" id="edit-start-time-input" required aria-describedby="edit-error" />
+        </fieldset>
 
-            <Field label="Hora de entrada" labelFor="edit-start-time-input">
-                <Input type="time" id="edit-start-time-input" required />
-            </Field>
+        <fieldset class="grid min-w-0 grid-cols-2 gap-2">
+            <legend class="mb-2 text-label text-ink-muted">Salida</legend>
+            <label class="sr-only" for="edit-end-date-input">Fecha de salida</label>
+            <Input type="date" id="edit-end-date-input" aria-describedby="edit-error" />
+            <label class="sr-only" for="edit-end-time-input">Hora de salida</label>
+            <Input type="time" id="edit-end-time-input" aria-describedby="edit-hint edit-error" />
+        </fieldset>
 
-            <Field label="Fecha de salida" labelFor="edit-end-date-input">
-                <Input type="date" id="edit-end-date-input" />
-            </Field>
+        <p id="edit-hint" class="text-label leading-[1.45] text-ink-muted">
+            Deja la hora de salida vacía si el turno sigue en curso.
+        </p>
+        <FieldError id="edit-error" role="alert" />
 
-            <Field label="Hora de salida" labelFor="edit-end-time-input">
-                <Input type="time" id="edit-end-time-input" />
-            </Field>
-        </div>
-
-        <p class="text-xs text-zinc-500">Borra la hora de salida si el turno sigue en curso.</p>
-
-        <div class="mt-6 flex flex-col gap-3">
-            <div class="flex gap-3">
-                <Button type="submit" value="cancel" formnovalidate variant="secondary" class="flex-1">
-                    Cerrar
-                </Button>
-                <Button type="submit" value="save" variant="primary" class="flex-1">
-                    Guardar
-                </Button>
-            </div>
-            <Button id="delete-shift-button" variant="danger" class="w-full">
-                Eliminar turno
-            </Button>
+        <div class="mt-1 grid gap-2.5">
+            <Button type="submit" value="save" class="w-full">Guardar cambios</Button>
+            <Button id="delete-shift-button" variant="danger" class="mt-1.5 w-full">Eliminar turno</Button>
         </div>
     </form>
 </dialog>
-

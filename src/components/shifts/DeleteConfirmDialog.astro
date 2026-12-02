@@ -1,0 +1,26 @@
+---
+import Button from "@/components/ui/Button.astro";
+---
+
+<!-- Opens on top of the edit dialog. The script fills the text and deletes only if returnValue is "confirm". -->
+<dialog
+    id="delete-confirm-dialog"
+    aria-labelledby="delete-confirm-title"
+    aria-describedby="delete-confirm-text"
+    class:list={[
+        "glass-sheet m-auto w-[calc(100%-40px)] max-w-90 overflow-auto rounded-card p-0 text-ink",
+        "max-h-[calc(100dvh-env(safe-area-inset-top,0px)-16px)]",
+        "open:animate-pop-in backdrop:bg-black/60 motion-safe:backdrop:animate-fade-in",
+    ]}
+>
+    <form method="dialog" class="grid gap-2.5 px-5 pt-6 pb-5">
+        <h2 id="delete-confirm-title" class="text-[20px] leading-[1.3] font-semibold tracking-[-0.02em]">
+            ¿Eliminar este turno?
+        </h2>
+        <p id="delete-confirm-text" class="text-[15px] text-ink-muted"></p>
+        <div class="mt-2.5 grid grid-cols-2 gap-2.5">
+            <Button type="submit" value="cancel" variant="secondary" autofocus>Cancelar</Button>
+            <Button type="submit" value="confirm" variant="danger-solid">Eliminar</Button>
+        </div>
+    </form>
+</dialog>
