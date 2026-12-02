@@ -228,18 +228,18 @@ Los IDs actuales se conservan. Solo cambia esto:
 
 ### Fase 9: Iconos, limpieza y verificación final
 - **Depende de:** Fases 1 a 8.
-- [ ] Reemplazar `public/favicon.svg`: reloj blanco sobre negro, viewBox 64, `rx` 14, aro de r=20 con trazo de 4.5, agujas `M32 32V18M32 32l8.5-10` y punto central de r=3.
-- [ ] Eliminar `favicon.ico` y enlazar el SVG en `BaseLayout`.
-- [ ] Generar el icono maskable con `magick public/icon-512x512.png -resize 80% -background black -gravity center -extent 512x512 public/icon-maskable-512x512.png` y agregarlo al manifest con `purpose: 'maskable'`.
-- [ ] Agregar `--color-*: initial;` en `@theme`. `grep -rnE "(zinc|red|gray|neutral)-[0-9]" src` debe salir vacío.
+- [x] Reemplazar `public/favicon.svg`: reloj blanco sobre negro, viewBox 64, `rx` 14, aro de r=20 con trazo de 4.5, agujas `M32 32V18M32 32l8.5-10` y punto central de r=3.
+- [x] Eliminar `favicon.ico` y enlazar el SVG en `BaseLayout`.
+- [x] Generar el icono maskable con `magick public/icon-512x512.png -resize 80% -background black -gravity center -extent 512x512 public/icon-maskable-512x512.png` y agregarlo al manifest con `purpose: 'maskable'`. Se usó con `-alpha remove` (ver §6).
+- [x] Agregar `--color-*: initial;` en `@theme`. `grep -rnE "(zinc|red|gray|neutral)-[0-9]" src` debe salir vacío.
 - [ ] Verificación final:
-  - [ ] PWA instalada y sin conexión.
+  - [ ] PWA instalada y sin conexión. Sin conexión, verificado en Chromium headless; falta la PWA instalada en un dispositivo real.
   - [ ] Notch y barra de inicio en iOS.
-  - [ ] Contraste en los 3 peores casos de §1.
+  - [x] Contraste en los 3 peores casos de §1.
   - [ ] Lector de pantalla (filas, errores, estado de guardado, barras; la esfera se ignora).
-  - [ ] Zoom al 200%.
-  - [ ] Ningún color que no sea gris, salvo el rojo de eliminar y errores.
-  - [ ] `git diff` sin cambios en los archivos prohibidos de §0.
+  - [x] Zoom al 200%.
+  - [x] Ningún color que no sea gris, salvo el rojo de eliminar y errores.
+  - [x] `git diff` sin cambios en los archivos prohibidos de §0.
 - **Prompt:** `Lee docs/ui-redesign-plan.md y CLAUDE.md. Ejecuta solo la Fase 9.`
 
 ## 5. Progreso
@@ -254,7 +254,7 @@ Los IDs actuales se conservan. Solo cambia esto:
 | 6. Historial | Hecha | 2026-12-02 | Se agregó `lib/dateNames.ts` y `TodayDate` lo usa (fuera de la fase). Verificado en Chromium headless con datos de prueba; duraciones iguales a las de antes, minuto a minuto. Falta la verificación manual común (ver §6). |
 | 7. Diálogos | Hecha | 2026-12-02 | `tabindex="-1"` en `#history-title` (fuera de lo previsto en la fase). La × es `type="button"` y las columnas de fecha y hora son iguales (desvíos). Verificado en Chromium headless con datos de prueba. Falta la verificación manual común, la safe area y el lector de pantalla (ver §6). |
 | 8. Calculadora y Ajustes | Hecha | 2026-12-02 | Sin archivos fuera de la fase. La fila de la hora de salida va en 1 columna por debajo de `sm` (desvío: a 360px se cortaba "10:00 p.m."). El estado de guardado se queda hasta volver a editar. Verificado en Chromium headless con datos de prueba. Falta la verificación manual común, el lector de pantalla y los campos nativos en iOS y Android (ver §6). |
-| 9. Limpieza y verificación | Pendiente | | |
+| 9. Limpieza y verificación | Hecha; falta la verificación manual | 2026-12-02 | Se agregó `build.cssTarget` en `astro.config.mjs` para conservar `-webkit-backdrop-filter` (aprobado, fuera de lo previsto en la fase). El maskable se generó con `-alpha remove`. Los PNG siguen siendo el reloj anterior (pendiente de aprobación). Verificado en Chromium headless. **El proyecto no está terminado:** falta la verificación manual consolidada (ver §6, Fase 9). |
 
 ## 6. Notas entre fases
 
@@ -457,6 +457,95 @@ _(Cada sesión anota aquí, con la fecha, los desvíos respecto al plan y los pe
   - campo de hora y teclado numérico en iOS y Android (ver §7);
   - comparar con el prototipo en DevTools en tu navegador;
   - registrar, editar y eliminar con la UI real.
+
+### Fase 9 (2026-12-02)
+
+- **Cómo se verificó:** `pnpm preview` y Chromium headless con perfiles temporales (en el scratchpad de la sesión), con un script de CDP en Node, zona horaria `America/Mexico_City`, `Date` simulado y `localStorage` sembrado. La referencia de `ed554f5` se extrajo con `git archive` (sin tocar el repo), se construyó y se sirvió aparte.
+- **Favicon:** con los valores del plan. Las agujas usan el mismo trazo de 4.5, con puntas y uniones redondeadas (el plan no lo indicaba). El prototipo no tiene favicon. Comparado con su icono `clock`, coincide el estilo (aro y agujas de trazo redondeado), pero no la geometría (allí las agujas marcan las 12 y las 4). Se ve bien a 16 y 32 px. `BaseLayout` antes enlazaba `icon-192x192.png` como `rel="icon"`; ahora enlaza `/favicon.svg` con `type="image/svg+xml"`. El `apple-touch-icon` sigue en PNG.
+- **Iconos PNG (pendiente, requiere aprobación):** `icon-192x192.png` e `icon-512x512.png` no son el logo de Astro ni el reloj nuevo. Son un reloj anterior (aro partido, 4 marcas y barras de gráfica, del commit `2c0e374`), con las esquinas transparentes. No se regeneraron. Propuesta: rasterizar `favicon.svg` (ImageMagick 7 tiene librsvg; comprobado en el scratchpad) a 192 y 512, y generar el maskable desde un SVG a sangre completa (fondo negro sin `rx`, reloj al 80 %).
+- **Maskable:** se generó con `magick` (no hizo falta `convert`) y con `-alpha remove`: `magick public/icon-512x512.png -background black -alpha remove -resize 80% -gravity center -extent 512x512 public/icon-maskable-512x512.png`. Sin `-alpha remove`, las esquinas redondeadas transparentes del PNG quedaban como muescas en las máscaras cuadradas o redondeadas. El resultado es opaco. Va en el manifest como una entrada aparte con `purpose: 'maskable'`, y está en el precaché de `dist/sw.js`.
+  - **Detalle visible:** el fondo del PNG original es `#04050a`, no `#000`, así que dentro del marco negro se nota un cuadro apenas más claro. Se resuelve al regenerar los PNG desde el SVG; mientras tanto, `-background "#04050a"` lo ocultaría.
+- **`--color-*: initial`:** va al principio del bloque de colores de `@theme`, para que no borre los tokens. Se comparó el CSS de `dist/` antes y después:
+  - no desaparece ni aparece ninguna clase;
+  - toda `var(--color-*)` usada está definida;
+  - de la paleta por defecto solo se usaban `black` y `white`, que ya eran tokens propios;
+  - `transparent` y `currentcolor` son palabras clave, no dependen de la paleta;
+  - los únicos colores literales fuera de grises son el `danger` y el hover de `danger-solid` (`#ff8079`).
+  - El grep del plan sale vacío.
+- **`-webkit-backdrop-filter` (Fases 2 y 7): corregido en `astro.config.mjs`.**
+  - **Causa:** Tailwind lo conserva (con `cssMinify: false` quedan los 10 prefijos). Lo quita el minificador de Vite 8 (lightningcss). Astro genera el CSS en el build de prerender (entorno `ssr`), cuyo `build.target` es `"esnext"`. Vite convierte eso en lightningcss **sin targets**, y sin targets lightningcss elimina los prefijos.
+  - **Corrección:** `vite.build.cssTarget: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4']`, la misma lista que Vite ya usa para el cliente.
+  - **Resultado en `dist/`:** `glass-nav`, `glass-sheet` y `panel-glass` llevan las dos declaraciones, también en el bloque de reduced transparency, y el `@supports` las conserva.
+  - **Otros cambios en el CSS (sin efecto visual):** prefijos `-webkit-text-decoration`, dos variables `--lightningcss-light/dark` en `:root` y la regla de `::view-transition-old/new(root)` dividida en dos.
+  - **Corrección a la nota de la Fase 7:** en el `dist/` de antes de esta fase, el `@supports` ya conservaba ambas condiciones; solo faltaban las declaraciones. El efecto era el mismo: Safari e iOS 17 o anterior se quedaban sin blur.
+- **Resultados en headless:**
+  - **`pnpm check` y `pnpm build`:** sin errores.
+  - **Precaché:** los 2 `.woff2`, `icon-192x192.png`, `icon-512x512.png`, `icon-maskable-512x512.png`, `favicon.svg`, el manifest y las 3 páginas.
+  - **Sin conexión:** probado con la red cortada por CDP y, aparte, con el servidor de preview apagado. Las 3 páginas cargan con su título y con Spline Sans. Spline Sans Mono carga en Inicio y en la Calculadora; Ajustes no tiene texto en mono.
+  - **Contraste**, con los valores calculados por el navegador y blanco detrás en el peor caso:
+    - texto de la nav sobre el botón primario: 4.94:1;
+    - texto de la nav sobre blanco puro: 4.77:1;
+    - "Eliminar turno" en la hoja, con el backdrop sobre blanco: 4.56:1;
+    - `#edit-error`: 5.25:1;
+    - borde de los campos en la hoja: 3.64:1 contra la hoja y 3.80:1 contra el relleno;
+    - borde de los campos en un panel sobre el brillo `#222`: 3.42:1 y 3.71:1;
+    - sin texto rojo en la tarjeta del turno.
+  - **Zoom al 200 %** (1280×800 → 640×400 CSS px), en las 3 páginas y con los dos diálogos:
+    - sin scroll horizontal y nada visible fuera del viewport;
+    - solo se recortan los `sr-only` y la esfera (`aria-hidden`);
+    - la hoja de edición tiene scroll interno, y "Eliminar turno" se alcanza;
+    - al final de cada página, el contenido termina 30 px por encima de la nav.
+  - **Colores:** barrido de los estilos calculados (también `::before`, `::after`, `::backdrop` y `::placeholder`) en las 3 páginas: en reposo, con `:hover`, `:focus-visible` y `:active` forzados, con los errores de Ajustes, con el diálogo de edición (con y sin error) y con el de eliminar. Fuera de los grises solo aparece el rojo `danger`, en sus variantes, y solo en los botones de eliminar, los mensajes de error y sus iconos, y los campos con `aria-invalid`. La calculadora no tiene ningún color fuera de gris.
+  - **Reduced motion:** con `reduce`, `document.getAnimations()` queda vacío al cargar y al abrir el diálogo, y la navegación no hace view transition (`pagereveal` sin `viewTransition`). Sin la preferencia, sí la hace.
+  - **Reduced transparency:** la nav, `#shift-card` y `#edit-dialog` pasan a `rgb(20 20 20)` sin `backdrop-filter`.
+  - **Recorrido completo** en el build actual y en `ed554f5`: registrar entrada y salida, segundo turno cambiando la jornada, editar, eliminar (con `confirm()` en `ed554f5` y con el diálogo ahora), dejar un turno en curso, guardar ajustes y usar la calculadora. Las 10 instantáneas de `localStorage` son idénticas, con los IDs normalizados. Los números de Inicio y de la calculadora coinciden; solo cambia su formato, como estaba previsto. La calculadora no escribe en `localStorage`. Sin errores en consola.
+  - **Archivos prohibidos:** `git diff ed554f5 HEAD -- src/lib/shifts.ts src/lib/storage.ts src/lib/projection.ts src/config/ src/types/` sale vacío (código 0). Contra el árbol de trabajo también.
+- **Fallos y pendientes (no se corrigieron en esta fase):**
+  - **`/calculator/` y `/settings/` sin conexión muestran Inicio (Fase 1, `astro.config.mjs`).** Sigue igual. Causa probable: el precaché guarda `calculator` y `settings` sin barra final, y Workbox responde con su fallback de navegación (`/`) a cualquier navegación sin coincidencia. Los enlaces de la nav no llevan barra, así que no afecta el uso normal. Propuesta: un `manifestTransforms` en `workbox` que duplique esas dos entradas con barra final y la misma revisión.
+  - **El manifest declara `lang: "en"` (Fase 1, `astro.config.mjs`).** Es el valor por defecto de `@vite-pwa/astro`; la app está en español. Propuesta: agregar `lang: 'es'` al manifest.
+  - **Iconos PNG con el reloj anterior** y el fondo `#04050a` del maskable (esta fase; ver arriba).
+  - **Corte del halo de la esfera en dos columnas (Fase 5, `ShiftDial.astro`): sigue sin decidir.** No se tocó. La propuesta de la Fase 5 sigue en pie: una máscara que desvanezca los últimos ~80px del contenedor.
+- **Observaciones (no son fallos):**
+  - "Eliminar turno" queda en 4.56:1 en el peor caso, poco por encima de 4.5.
+  - A 640×400 (200 %), la nav fija ocupa 66 de 400 px de alto.
+  - El CSS incluye una utilidad `.backdrop-filter` que no usa ningún elemento (ya estaba en `ed554f5`). Tailwind la genera al detectar la palabra en el código fuente.
+- **Verificación manual pendiente (consolidada, Fases 1 a 9):**
+  - **iPhone (Safari y PWA instalada):**
+    - instalar la PWA: icono en la pantalla de inicio (hoy sale el PNG del reloj anterior), arranque con fondo negro y barra de estado `black-translucent`;
+    - sin conexión: abrir la app instalada en modo avión;
+    - nav sobre la barra de inicio y encabezado bajo el notch o la Dynamic Island, en vertical y en horizontal;
+    - hoja inferior de edición y de eliminar sobre la barra de inicio;
+    - tocar el backdrop para cerrar los diálogos;
+    - blur de la tarjeta, la nav y la hoja, y en iOS 17 o anterior, si tienes uno, que el blur aparezca (el efecto del `cssTarget`);
+    - campos de fecha y hora en el diálogo, y la hora de la calculadora a 360px y en formato de 12 h, que no se corten y mantengan 48 px de alto;
+    - teclado numérico en Ajustes y en la calculadora, sin zoom al enfocar y sin flechas que tapen el texto;
+    - selects nativos: chevron y sin zoom;
+    - presión de botones con el dedo, y el "settle" y el pulso al registrar entrada y salida con la hora real;
+    - con VoiceOver: los puntos de lector de pantalla de abajo.
+  - **Android (Chrome y PWA instalada):**
+    - instalar la PWA: icono maskable en el launcher (forma de la máscara, sin muescas; el cuadro `#04050a` apenas visible) y pantalla de bienvenida;
+    - sin conexión: abrir la app instalada en modo avión;
+    - nav y hoja sobre la barra de navegación por gestos;
+    - blur en un dispositivo de gama media: que la nav no dé tirones al hacer scroll (ver §7);
+    - campos de fecha y hora y selects nativos; "9999" y los placeholders "Ej. 120"/"Ej. 480" caben a 360px;
+    - presión de botones con el dedo;
+    - con TalkBack: los puntos de lector de pantalla de abajo.
+  - **Lector de pantalla** (VoiceOver en iOS, TalkBack en Android, y NVDA u Orca en escritorio si puedes):
+    - filas del historial: "Editar turno del …";
+    - los 3 errores del diálogo, también el repetido;
+    - errores de Ajustes, y la pista y el error al enfocar el campo;
+    - "Ajustes guardados." al guardar, también la segunda vez;
+    - barras: "N % del turno" y "Avance del servicio social, 37.2";
+    - resultado de la proyección al cambiar los selects, y resultados de la calculadora;
+    - lectura de los diálogos (título, subtítulo y foco inicial);
+    - que la esfera se ignore.
+  - **Escritorio:**
+    - crossfade al navegar en Chrome, y que no lo haya en Firefox ni con reduced motion;
+    - hover real con mouse en botones, filas, nav y campos;
+    - foco con teclado en las 3 páginas y en los dos diálogos;
+    - favicon en la pestaña (fondo claro y oscuro del navegador);
+    - comparar con el prototipo en DevTools a 360×800, 390×844 y 1280×800, incluido el corte del halo a 1280px;
+    - registrar, editar, eliminar, calcular y guardar ajustes con la hora real y tus datos.
 
 ## 7. Riesgos
 
