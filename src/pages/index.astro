@@ -6,9 +6,18 @@ import ShiftHistory from "@/components/shifts/ShiftHistory.astro";
 import TodayDate from "@/components/layout/TodayDate.astro";
 ---
 
-<BaseLayout title="SS Time Tracker" heading="Hoy">
+<BaseLayout title="SS Time Tracker" heading="Hoy" wide>
     <TodayDate slot="meta" />
-    <CurrentShiftCard />
-    <ProgressStats />
-    <ShiftHistory />
+
+    <!-- One column on mobile; from lg, shift, progress and projection on the left and history on the right. -->
+    <div class="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
+        <div class="grid content-start gap-4">
+            <CurrentShiftCard />
+            <ProgressStats />
+        </div>
+
+        <div class="grid content-start gap-4">
+            <ShiftHistory />
+        </div>
+    </div>
 </BaseLayout>
