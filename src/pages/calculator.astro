@@ -4,7 +4,13 @@ import ClockOutCalculator from "@/components/calculator/ClockOutCalculator.astro
 import ProjectionCalculator from "@/components/calculator/ProjectionCalculator.astro";
 ---
 
-<BaseLayout title="Calculadora - Servicio Social" heading="Calculadora">
-    <ClockOutCalculator />
-    <ProjectionCalculator />
+<BaseLayout
+    title="Calculadora - Servicio Social"
+    heading="Calculadora"
+    subtitle="Para otra persona o un caso hipotético"
+>
+    <div class="grid gap-4">
+        <ClockOutCalculator />
+        <ProjectionCalculator />
+    </div>
 </BaseLayout>
