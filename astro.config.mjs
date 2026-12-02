@@ -4,6 +4,12 @@ import AstroPWA from '@vite-pwa/astro';
 
 export default defineConfig({
   vite: {
+    build: {
+      // Astro emits the CSS from the prerender (SSR) build, whose target is "esnext". With it, Vite runs
+      // lightningcss without targets and drops -webkit-backdrop-filter, which iOS 17 and earlier need.
+      // Same list Vite uses for the client ("baseline-widely-available").
+      cssTarget: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4']
+    },
     plugins: [tailwindcss()]
   },
   integrations: [
@@ -32,6 +38,12 @@ export default defineConfig({
             src: '/icon-512x512.png',
             sizes: '512x512',
             type: 'image/png'
+          },
+          {
+            src: '/icon-maskable-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable'
           }
         ]
       }
