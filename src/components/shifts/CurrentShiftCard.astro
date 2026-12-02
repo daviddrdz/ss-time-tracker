@@ -73,6 +73,7 @@ const figureState = "group-data-[state=idle]:text-ink-muted group-[.is-stamped]:
     import { loadShifts, saveShifts, SHIFT_UPDATED_EVENT } from "@/lib/storage";
     import { renderDuration } from "@/lib/durationDisplay";
     import { updateShiftDial } from "@/lib/shiftDial";
+    import { renderOnLoad } from "@/lib/loadAnimation";
     import { $ } from "@/lib/dom";
 
     const shiftCard = $<HTMLElement>("#shift-card");
@@ -188,10 +189,6 @@ const figureState = "group-data-[state=idle]:text-ink-muted group-[.is-stamped]:
     });
     setInterval(render, 30_000);
 
-    // The bars fill once on load: .is-loading pins them at 0 for the first render, then the
-    // CSS transition runs when it is removed. Later renders only move them from their last value.
-    const root = document.documentElement;
-    root.classList.add("is-loading");
-    render();
-    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("is-loading")));
+    // The bars fill once on load; later renders only move them from their last value.
+    renderOnLoad(render);
 </script>
