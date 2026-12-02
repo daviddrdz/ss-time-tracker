@@ -218,12 +218,12 @@ Los IDs actuales se conservan. Solo cambia esto:
 ### Fase 8: Calculadora y Ajustes
 - **Depende de:** Fase 3.
 - **Archivos:** `calculator.astro`, `settings.astro`, `calculator/*`, `SettingsForm.astro`.
-- [ ] Markup del prototipo y cambios de §3.
-- [ ] Subtítulos: "Para otra persona o un caso hipotético" y "Tu meta y tu jornada".
+- [x] Markup del prototipo y cambios de §3.
+- [x] Subtítulos: "Para otra persona o un caso hipotético" y "Tu meta y tu jornada".
 - **Aceptación:**
-  - [ ] 09:15 con 4 h da 12:46.
-  - [ ] En Ajustes, 75 minutos muestra el error y no guarda.
-  - [ ] Con valores válidos guarda y anuncia "Ajustes guardados.".
+  - [x] 09:15 con 4 h da 12:46.
+  - [x] En Ajustes, 75 minutos muestra el error y no guarda.
+  - [x] Con valores válidos guarda y muestra "Ajustes guardados." en `role="status"`. Falta oír el anuncio con un lector de pantalla (ver §6).
 - **Prompt:** `Lee docs/ui-redesign-plan.md y CLAUDE.md. Ejecuta solo la Fase 8.`
 
 ### Fase 9: Iconos, limpieza y verificación final
@@ -253,7 +253,7 @@ Los IDs actuales se conservan. Solo cambia esto:
 | 5. Progreso y layout | Hecha | 2026-12-02 | Se agregó `lib/loadAnimation.ts` y se cambió `CurrentShiftCard` para usarlo (fuera de la fase). Porcentaje truncado, no redondeado. Verificado en Chromium headless con datos de prueba. Falta la verificación manual común y decidir el corte del halo de la esfera (ver §6). |
 | 6. Historial | Hecha | 2026-12-02 | Se agregó `lib/dateNames.ts` y `TodayDate` lo usa (fuera de la fase). Verificado en Chromium headless con datos de prueba; duraciones iguales a las de antes, minuto a minuto. Falta la verificación manual común (ver §6). |
 | 7. Diálogos | Hecha | 2026-12-02 | `tabindex="-1"` en `#history-title` (fuera de lo previsto en la fase). La × es `type="button"` y las columnas de fecha y hora son iguales (desvíos). Verificado en Chromium headless con datos de prueba. Falta la verificación manual común, la safe area y el lector de pantalla (ver §6). |
-| 8. Calculadora y Ajustes | Pendiente | | |
+| 8. Calculadora y Ajustes | Hecha | 2026-12-02 | Sin archivos fuera de la fase. La fila de la hora de salida va en 1 columna por debajo de `sm` (desvío: a 360px se cortaba "10:00 p.m."). El estado de guardado se queda hasta volver a editar. Verificado en Chromium headless con datos de prueba. Falta la verificación manual común, el lector de pantalla y los campos nativos en iOS y Android (ver §6). |
 | 9. Limpieza y verificación | Pendiente | | |
 
 ## 6. Notas entre fases
@@ -421,9 +421,50 @@ _(Cada sesión anota aquí, con la fecha, los desvíos respecto al plan y los pe
   - comparar con el prototipo en DevTools en tu navegador;
   - registrar, calcular y guardar ajustes con la UI real.
 
+### Fase 8 (2026-12-02)
+
+- **Cómo se verificó:** `pnpm preview` y Chromium headless con perfiles temporales (ya borrados), zona horaria `America/Mexico_City`, `localStorage` sembrado por CDP y el service worker omitido en la prueba. Se escribió con eventos de teclado reales (selección, borrado, dígitos, Tab y Enter). Casos:
+  - **Calculadora:**
+    - 09:15 con 4 h, según `minMinutesToRound`: 12:46 sin ajustes guardados (31 por defecto), 12:16 con 0 y con 1, 12:45 con 30, 13:14 con 59 y 13:15 con 60. El valor se lee al pulsar, así que un cambio hecho en otra pestaña se aplica sin recargar.
+    - Otros cálculos: 22:30 con 4 h da 02:01 (cruza la medianoche), y 08:00 con 12 h da 19:31.
+    - Sin hora de entrada da `--:--`.
+    - Proyección: vacía, sin total o con horas negativas da `--`. Con 120 de 480, 4 h y 5 días da los 4 formatos esperados.
+  - **Ajustes:**
+    - extremos válidos (1/0/0 y 9999/9999/60), comprobando lo guardado en `localStorage`;
+    - "0480" y "1e3", que se guardan y se muestran como 480 y 1000;
+    - 12 casos inválidos (vacío, 75, -1, 1.5, 60.5, 0, 10000, 480.5, 2.25…): mensaje en `blur`, `aria-invalid`, nada guardado, foco en el campo y estado vacío;
+    - varios errores a la vez;
+    - que el error se quite al escribir un valor válido, y que en un campo válido no aparezca hasta el `blur`;
+    - la descripción accesible (pista + error) en el árbol de accesibilidad.
+  - **Común:**
+    - navegar con la nav entre las 3 páginas con turnos y ajustes guardados (sin errores en consola y sin cambios en `localStorage`);
+    - Inicio con los ajustes nuevos: meta, horas realizadas y restantes, jornada del turno y selects de proyección;
+    - Tab y foco visible;
+    - Enter para enviar y calcular;
+    - reduced motion;
+    - capturas a 360, 390 y 1280 comparadas con el prototipo;
+    - el campo de hora en en-US y en es-MX (con `LANGUAGE=es_MX`, porque en Linux `--lang` y `Emulation.setLocaleOverride` no cambian el formato del campo).
+- **Desvío del prototipo: fila de la hora de salida en 1 columna por debajo de `sm`.** En es-MX, "10:00 p.m." necesita unos 139px. A 360 el campo medía 135 y se cortaba el punto final; desde 375 cabe (143), pero con poco margen, y en un dispositivo real cambian la fuente y el control. Los demás pares (números y selects) siguen en 2 columnas, como el prototipo.
+- **Decisiones:**
+  - **"Ajustes guardados."** se queda hasta que se edita cualquier campo (`input`/`change`), sin temporizador, para que no desaparezca antes de leerlo (WCAG 2.2.1). Al guardar dos veces seguidas, el texto se vacía y se vuelve a escribir a los 100 ms (mismo patrón que la Fase 7). Se comprobó con un `MutationObserver`. Un envío con errores también vacía el estado.
+  - **La calculadora no cambió de lógica:** "Horas al día" y "Días a la semana" siguen empezando en 1 (el prototipo los toma de los ajustes; no se adoptó). Si las horas realizadas superan el total, el resultado es "0 meses, 0 semanas, 0 días" (o "0 días" / "0.0 semanas"), como antes. Un resultado igual al anterior no se vuelve a anunciar con `aria-live`.
+  - **Sin cambios en `BaseLayout`:** la prop `subtitle` ya cubría los subtítulos. A 360 y 390, "Tu meta y tu jornada" cabe en la línea del título (alineado a la derecha) y "Para otra persona…" baja a la segunda línea. A 1280 los dos van en la misma línea. Es igual en el prototipo.
+  - **IDs nuevos:** `#clock-out-calculator-title`, `#projection-calculator-title`, `#settings-status`, `#{id}-error` de los 3 números y `#min-minutes-to-round-input-hint`. `#clock-out-display` y `#projection-display` ahora son `<p>`. `#settings-form` es un `Panel as="form"`.
+  - `renderDuration` no se usa: estas páginas no muestran duraciones. `getValidationMessage` no cambió.
+- **Campo de hora con teclado:** en Chromium el campo de hora tiene 3 paradas de Tab (hora, minutos y a.m./p.m.) y una más en el icono del selector, que no muestra el anillo global. Es el control nativo.
+- **Verificación manual pendiente:**
+  - que el lector de pantalla anuncie "Ajustes guardados." (también la segunda vez) y lea la pista y el error al enfocar el campo;
+  - campo de hora y teclado numérico en iOS y Android (ver §7);
+  - comparar con el prototipo en DevTools en tu navegador;
+  - registrar, editar y eliminar con la UI real.
+
 ## 7. Riesgos
 
 - **Blur en Android de gama media:** si la nav da tirones al hacer scroll en un dispositivo real, baja el blur a 16px antes de quitar el efecto.
 - **iOS 17 o anterior:** requiere `-webkit-backdrop-filter`. Decláralo junto a `backdrop-filter`.
 - **Tailwind 4:** si algo de `@theme` o `@utility` no compila (por ejemplo, `@keyframes` dentro de `@theme` o `&` dentro de `@utility`), conserva los valores, ajusta la forma y anótalo en §6.
-- **Fechas y horas nativas:** los inputs de fecha y hora se ven distinto en iOS y Android. Revísalos en un dispositivo real en las Fases 7 y 8.
+- **Fechas y horas nativas:** los inputs de fecha y hora se ven distinto en iOS y Android. Revísalos en un dispositivo real en las Fases 7 y 8. Para la Fase 8, prueba en el celular:
+  - A 360px y en tu formato de hora (12 h, "p.m."), que "Hora de entrada" de la calculadora no se corte. Desde 640px va en 2 columnas.
+  - Que el selector nativo de hora abra y que al elegir una hora no cambie el alto del campo (48px).
+  - Que los campos numéricos de Ajustes y de la calculadora abran el teclado numérico (`inputmode="numeric"`) y que enfocarlos no haga zoom en iOS (texto de 16px). En iOS ese teclado no tiene signo menos ni punto: los errores de negativos y decimales solo se pueden provocar con teclado físico o pegando.
+  - Que en iOS los campos numéricos no muestren flechas que tapen el texto, y que en Android "9999" y los placeholders "Ej. 120"/"Ej. 480" quepan a 360px.
