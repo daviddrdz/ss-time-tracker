@@ -1,82 +1,99 @@
 ---
+import Panel from "@/components/ui/Panel.astro";
+import PanelHeader from "@/components/ui/PanelHeader.astro";
+import ProgressBar from "@/components/ui/ProgressBar.astro";
 import Field from "@/components/ui/Field.astro";
 import HoursSelect from "@/components/ui/HoursSelect.astro";
-import ProjectionFormatSelect from "@/components/ui/ProjectionFormatSelect.astro";
 import DaysSelect from "@/components/ui/DaysSelect.astro";
+import ProjectionFormatSelect from "@/components/ui/ProjectionFormatSelect.astro";
+
+// Hour figures: the script only writes the number; the unit is static markup.
+const figure = "mt-1 font-mono text-figure tabular-nums [&_small]:units";
 ---
 
-<section class="mt-4">
-    <h2 class="mb-3 text-xl font-bold">Estadísticas</h2>
+<Panel aria-labelledby="progress-title">
+    <PanelHeader title="Progreso" titleId="progress-title">
+        <span id="goal-hours-display" class="text-label text-ink-muted"></span>
+    </PanelHeader>
 
-    <div class="mb-4 grid grid-cols-2 gap-4">
-        <div class="text-center rounded-xl border border-zinc-800 bg-zinc-900 p-6">
-            <p class="text-sm text-zinc-400">Realizadas</p>
-            <span id="completed-hours-display" class="text-4xl font-bold font-mono"></span>
+    <div class="grid grid-cols-2">
+        <div class="py-4 pr-2 pl-5">
+            <p class={figure}><span id="completed-hours-display">0</span><small>h</small></p>
+            <p class="text-label text-ink-muted">realizadas</p>
         </div>
-
-        <div class="text-center rounded-xl border border-zinc-800 bg-zinc-900 p-6">
-            <p class="text-sm text-zinc-400">Restantes</p>
-            <span id="remaining-hours-display" class="text-4xl font-bold font-mono"></span>
-        </div>
-    </div>
-
-    <div class="mb-4 rounded-xl border border-zinc-800 bg-zinc-900 p-6 pt-4">
-        <div class="mb-3 flex items-center justify-between">
-            <span id="goal-hours-display" class="text-base font-medium text-zinc-400"></span>
-            <span id="progress-percentage-display" class="text-sm font-bold font-mono text-white">0%</span>
-        </div>
-        <div class="h-3 w-full overflow-hidden rounded-full bg-zinc-800">
-            <div 
-                id="progress-bar" 
-                class="h-full rounded-full bg-white transition-all duration-700 ease-out" 
-                style="width: 0%"
-            ></div>
+        <div class="border-l border-hairline px-5 py-4">
+            <p class={figure}><span id="remaining-hours-display">0</span><small>h</small></p>
+            <p class="text-label text-ink-muted">restantes</p>
         </div>
     </div>
 
-    <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-6 space-y-6">
-        <div class="text-center">
-            <h3 class="text-xl font-bold text-white">Proyección de término</h3>
-        </div>
+    <div class="flex items-center gap-3.5 px-5 pt-4 pb-5">
+        <ProgressBar
+            id="progress-track"
+            fillId="progress-bar"
+            label="Avance del servicio social"
+            class="flex-1"
+        />
+        <p id="progress-percentage-display" class="min-w-[4.4em] text-right font-mono text-[15px] tabular-nums">
+            0.0 %
+        </p>
+    </div>
+</Panel>
 
-        <div class="grid grid-cols-2 gap-4">
-            <Field label="Horas/día" labelFor="hours-per-day-select">
-                <HoursSelect id="hours-per-day-select" />
-            </Field>
+<Panel aria-labelledby="projection-title">
+    <PanelHeader title="Proyección" titleId="projection-title" />
 
-            <Field label="Días/semana" labelFor="days-per-week-select">
-                <DaysSelect id="days-per-week-select" />
-            </Field>
-        </div>
+    <div class="px-5 py-4">
+        <p id="projection-label" class="text-label text-ink-muted">A este ritmo terminarías en</p>
+        <p id="projection-result-display" class="mt-1 text-result" aria-live="polite">--</p>
+    </div>
 
-        <Field label="Formato de vista" labelFor="projection-format-select">
-            <ProjectionFormatSelect id="projection-format-select" />
+    <div class="grid grid-cols-2">
+        <Field label="Horas al día" labelFor="hours-per-day-select" class="py-4 pr-2 pl-5">
+            <HoursSelect id="hours-per-day-select" />
         </Field>
-
-        <div class="rounded-lg border border-zinc-800 bg-zinc-950/50 p-4 text-center">
-            <span id="projection-result-display" class="text-2xl font-bold text-white">--</span>
-        </div>
+        <Field label="Días a la semana" labelFor="days-per-week-select" class="py-4 pr-5 pl-2">
+            <DaysSelect id="days-per-week-select" />
+        </Field>
     </div>
 
-</section>
+    <Field label="Mostrar en" labelFor="projection-format-select" class="px-5 pt-4 pb-5">
+        <ProjectionFormatSelect id="projection-format-select" />
+    </Field>
+</Panel>
 
 <script>
     import { getTotalHours } from "@/lib/shifts";
     import { getSettings } from "@/config/settings";
     import { loadShifts, SHIFT_UPDATED_EVENT } from "@/lib/storage";
     import { formatProjection, type ProjectionFormat } from "@/lib/projection";
+    import { renderOnLoad } from "@/lib/loadAnimation";
     import { $ } from "@/lib/dom";
 
     const completedHoursDisplay = $<HTMLSpanElement>("#completed-hours-display");
     const remainingHoursDisplay = $<HTMLSpanElement>("#remaining-hours-display");
     const goalHoursDisplay = $<HTMLSpanElement>("#goal-hours-display");
+    const progressTrack = $<HTMLDivElement>("#progress-track");
     const progressBar = $<HTMLDivElement>("#progress-bar");
-    const progressPercentageDisplay = $<HTMLSpanElement>("#progress-percentage-display");
+    const progressPercentageDisplay = $<HTMLParagraphElement>("#progress-percentage-display");
 
     const hoursPerDaySelect = $<HTMLSelectElement>("#hours-per-day-select");
     const daysPerWeekSelect = $<HTMLSelectElement>("#days-per-week-select");
     const projectionFormatSelect = $<HTMLSelectElement>("#projection-format-select");
-    const projectionResultDisplay = $<HTMLSpanElement>("#projection-result-display");
+    const projectionLabel = $<HTMLParagraphElement>("#projection-label");
+    const projectionResultDisplay = $<HTMLParagraphElement>("#projection-result-display");
+
+    /**
+     * Percentage truncated to one decimal, so 1999 of 2000 h reads 99.9 % and 100.0 % only shows
+     * once the goal is reached. Integer tenths avoid floating-point errors (toFixed(1) rounds 99.95 up).
+     */
+    const toPercentText = (completed: number, total: number): string =>
+        (Math.min(1000, Math.floor((completed * 1000) / total)) / 10).toFixed(1);
+
+    /** Only writes when the text changes, so the live region is not announced again for nothing. */
+    const setText = (el: HTMLElement, text: string) => {
+        if (el.textContent !== text) el.textContent = text;
+    };
 
     // The projection selects are a what-if tool: they start from the saved settings
     // but never overwrite them (those are edited on the settings page).
@@ -85,35 +102,40 @@ import DaysSelect from "@/components/ui/DaysSelect.astro";
         const completed = getTotalHours(loadShifts(), settings);
         const remaining = Math.max(0, settings.totalHours - completed);
         const percentage = Math.min((completed / settings.totalHours) * 100, 100);
+        const percentText = toPercentText(completed, settings.totalHours);
 
-        completedHoursDisplay.textContent = completed + "h";
-        remainingHoursDisplay.textContent = remaining + "h";
-        goalHoursDisplay.textContent = `Meta: ${settings.totalHours}h`;
+        completedHoursDisplay.textContent = String(completed);
+        remainingHoursDisplay.textContent = String(remaining);
+        goalHoursDisplay.textContent = `Meta ${settings.totalHours} h`;
         progressBar.style.width = `${percentage}%`;
-        progressPercentageDisplay.textContent = `${percentage.toFixed(2)}%`;
+        progressTrack.setAttribute("aria-valuenow", percentText);
+        progressPercentageDisplay.textContent = `${percentText} %`;
 
-        if (remaining <= 0) {
-            projectionResultDisplay.textContent = "¡Servicio terminado!";
-            return;
-        }
+        const isDone = remaining <= 0;
+        projectionLabel.hidden = isDone;
 
-        projectionResultDisplay.textContent = formatProjection(
-            remaining,
-            Number(hoursPerDaySelect.value),
-            Number(daysPerWeekSelect.value),
-            projectionFormatSelect.value as ProjectionFormat,
+        setText(
+            projectionResultDisplay,
+            isDone
+                ? "¡Servicio terminado!"
+                : formatProjection(
+                      remaining,
+                      Number(hoursPerDaySelect.value),
+                      Number(daysPerWeekSelect.value),
+                      projectionFormatSelect.value as ProjectionFormat
+                  )
         );
-    }
+    };
 
     const initialSettings = getSettings();
     hoursPerDaySelect.value = String(initialSettings.defaultShiftHours);
     daysPerWeekSelect.value = String(initialSettings.daysPerWeek);
-    updateUI();
 
     window.addEventListener(SHIFT_UPDATED_EVENT, updateUI);
     projectionFormatSelect.addEventListener("change", updateUI);
     hoursPerDaySelect.addEventListener("change", updateUI);
     daysPerWeekSelect.addEventListener("change", updateUI);
 
+    // The bar fills once on load; later renders only move it from its last value.
+    renderOnLoad(updateUI);
 </script>
-
