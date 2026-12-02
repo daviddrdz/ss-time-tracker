@@ -1,34 +1,52 @@
 ---
 import ShiftEditDialog from "@/components/shifts/ShiftEditDialog.astro";
+import Panel from "@/components/ui/Panel.astro";
+import Tag from "@/components/ui/Tag.astro";
+import Icon from "@/components/ui/Icon.astro";
 ---
 
-<section class="mt-4">
-    <h2 class="mb-3 text-xl font-bold">Historial</h2>
+<section aria-labelledby="history-title">
+    <!-- Section header outside the card (PanelHeader only covers headers inside a panel). -->
+    <div class="flex items-baseline justify-between gap-3 px-1 pt-1 pb-2.5">
+        <h2 id="history-title" class="text-heading">Historial</h2>
+        <span id="history-count" class="text-label text-ink-muted"></span>
+    </div>
 
-    <ul
-        id="history-list"
-        class="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900"
-    ></ul>
+    <Panel as="ul" id="history-list" class="p-1.5"></Panel>
 
-    <p
-        id="history-empty-message"
-        class="rounded-xl border border-zinc-800 bg-zinc-900 p-6 text-center text-sm text-zinc-500"
-        hidden
-    >
-        No hay turnos registrados.
-    </p>
+    <Panel as="div" id="history-empty-message" class="grid gap-1 px-5 py-6" hidden>
+        <p>Aún no hay turnos.</p>
+        <p class="text-label text-ink-muted">Cuando registres tu entrada, cada turno aparecerá aquí.</p>
+    </Panel>
 </section>
 
 <template id="shift-row-template">
-    <li class="border-b border-zinc-800 last:border-0">
+    <li class="border-hairline not-first:border-t">
         <button
             type="button"
             data-shift-id
-            class="grid w-full grid-cols-3 items-center p-4 text-left transition-colors hover:bg-zinc-800/50 focus-visible:bg-zinc-800/50 focus-visible:outline-none"
+            class:list={[
+                "grid min-h-16 w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_18px] items-center gap-3",
+                "rounded-row py-3 pr-2.5 pl-3.5 text-left text-ink transition-colors duration-150",
+                "hover:bg-white/6 focus-visible:-outline-offset-2 active:bg-white/8",
+            ]}
         >
-            <span data-field="date" class="font-medium"></span>
-            <span data-field="range" class="text-center text-sm text-zinc-400"></span>
-            <span data-field="duration" class="text-right font-mono font-medium"></span>
+            <span class="sr-only">Editar turno del</span>
+            <span class="grid min-w-0 gap-0.5">
+                <span data-field="date" class="font-semibold"></span>
+                <span data-field="range" class="font-mono text-data text-ink-muted"></span>
+            </span>
+            <!-- The script keeps either the duration or the "En curso" tag. -->
+            <span
+                data-field="duration"
+                class:list={[
+                    "text-right font-mono text-[17px] tracking-[-0.03em] whitespace-nowrap",
+                    "[&_small]:ms-[0.15em] [&_small]:me-[0.35em] [&_small]:font-sans [&_small]:text-[0.72em]",
+                    "[&_small]:tracking-normal [&_small]:text-ink-muted",
+                ]}
+            ></span>
+            <Tag active data-field="status">En curso</Tag>
+            <Icon name="chevron-right" class="size-4.5 text-ink-muted" />
         </button>
     </li>
 </template>
