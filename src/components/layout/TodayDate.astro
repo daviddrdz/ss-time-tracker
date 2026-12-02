@@ -6,30 +6,12 @@
 
 <script>
     import { $ } from "@/lib/dom";
-
-    // Fixed names so the text does not depend on how each browser formats dates
-    // (toLocaleDateString("es") adds a comma after the weekday).
-    const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-    const MONTHS = [
-        "enero",
-        "febrero",
-        "marzo",
-        "abril",
-        "mayo",
-        "junio",
-        "julio",
-        "agosto",
-        "septiembre",
-        "octubre",
-        "noviembre",
-        "diciembre",
-    ];
+    import { formatLongDate } from "@/lib/dateNames";
 
     const dateEl = $<HTMLParagraphElement>("#today-date");
 
     const render = (): void => {
-        const now = new Date();
-        dateEl.textContent = `${WEEKDAYS[now.getDay()]} ${now.getDate()} de ${MONTHS[now.getMonth()]}`;
+        dateEl.textContent = formatLongDate(new Date());
     };
 
     render();

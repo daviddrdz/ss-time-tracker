@@ -1,27 +1,27 @@
 import type { Shift } from "@/types/shift";
-import { formatTime, getShiftMinutes, splitMinutes, startOfMinute } from "@/lib/shifts";
+import { formatTime, getShiftMinutes, startOfMinute } from "@/lib/shifts";
 import { loadShifts, saveShifts, SHIFT_UPDATED_EVENT } from "@/lib/storage";
 import { $ } from "@/lib/dom";
-
-const dateFormatter = new Intl.DateTimeFormat("es-MX", {
-    day: "2-digit",
-    month: "short",
-});
+import { formatShortDate } from "@/lib/dateNames";
+import { renderDuration } from "@/lib/durationDisplay";
 
 const MS_PER_DAY = 24 * 60 * 60_000;
 
 const startOfDay = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 
+/** "09:00 – 13:00", "22:00 – 02:00 (+1 d)", or "Entrada 09:00" while in progress. */
 const formatRange = (shift: Shift): string => {
     const start = new Date(shift.startedAt);
-    if (!shift.endedAt) return `${formatTime(start)} - En curso`;
+    if (!shift.endedAt) return `Entrada ${formatTime(start)}`;
 
     const end = new Date(shift.endedAt);
     const dayOffset = Math.round((startOfDay(end) - startOfDay(start)) / MS_PER_DAY);
-    const suffix = dayOffset > 0 ? ` (+${dayOffset}d)` : "";
+    const suffix = dayOffset > 0 ? ` (+${dayOffset} d)` : "";
 
-    return `${formatTime(start)} - ${formatTime(end)}${suffix}`;
+    return `${formatTime(start)} – ${formatTime(end)}${suffix}`;
 };
+
+const formatShiftCount = (count: number): string => `${count} ${count === 1 ? "turno" : "turnos"}`;
 
 const pad = (value: number): string => String(value).padStart(2, "0");
 
@@ -42,7 +42,8 @@ const fromDateAndTime = (dateValue: string, timeValue: string): string | null =>
 
 export const initShiftHistory = (): void => {
     const historyList = $<HTMLUListElement>("#history-list");
-    const emptyMessage = $<HTMLParagraphElement>("#history-empty-message");
+    const historyCount = $<HTMLSpanElement>("#history-count");
+    const emptyMessage = $<HTMLDivElement>("#history-empty-message");
     const rowTemplate = $<HTMLTemplateElement>("#shift-row-template");
 
     const editDialog = $<HTMLDialogElement>("#edit-dialog");
@@ -56,15 +57,23 @@ export const initShiftHistory = (): void => {
 
     const createShiftRow = (shift: Shift): DocumentFragment => {
         const row = document.importNode(rowTemplate.content, true);
+        const button = $<HTMLButtonElement>("button", row);
+        const durationEl = $<HTMLElement>("[data-field='duration']", row);
+        const statusTag = $<HTMLElement>("[data-field='status']", row);
         const minutes = getShiftMinutes(shift);
-        const duration = minutes === null ? null : splitMinutes(minutes);
 
-        $<HTMLButtonElement>("button", row).dataset.shiftId = shift.id;
-        $("[data-field='date']", row).textContent = dateFormatter.format(new Date(shift.startedAt));
+        button.dataset.shiftId = shift.id;
+        button.toggleAttribute("data-active", minutes === null);
+        $("[data-field='date']", row).textContent = formatShortDate(new Date(shift.startedAt));
         $("[data-field='range']", row).textContent = formatRange(shift);
-        $("[data-field='duration']", row).textContent = duration
-            ? `${duration.hours}h ${duration.minutes}m`
-            : "Activo";
+
+        // A finished shift shows its duration; one in progress shows the "En curso" tag.
+        if (minutes === null) {
+            durationEl.remove();
+        } else {
+            renderDuration(durationEl, minutes);
+            statusTag.remove();
+        }
 
         return row;
     };
@@ -72,6 +81,7 @@ export const initShiftHistory = (): void => {
     const renderHistory = (): void => {
         const shifts = loadShifts().toSorted((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
 
+        historyCount.textContent = formatShiftCount(shifts.length);
         emptyMessage.hidden = shifts.length > 0;
         historyList.hidden = shifts.length === 0;
         historyList.replaceChildren(...shifts.map(createShiftRow));
