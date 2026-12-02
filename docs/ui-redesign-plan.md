@@ -114,7 +114,7 @@ Los IDs actuales se conservan. Solo cambia esto:
   - **Filas:** fecha "lun 30 nov" con arreglos fijos de días y meses, para no depender de cómo cada navegador abrevia. Rango con "–" y "(+1 d)"; "Entrada HH:MM" si está en curso. Duración con `renderDuration` o el tag "En curso". `data-active`. Contador `#history-count`.
   - **Diálogo:** `novalidate`. `setCustomValidity`/`reportValidity` se reemplazan por `showError` en `#edit-error`. Se agrega el mensaje cuando falta la entrada. Subtítulo `#edit-dialog-subtitle`.
   - **Eliminar:** `confirm()` se reemplaza por `#delete-confirm-dialog`. El texto calcula las horas a restar con `getShiftMinutes` y `countShiftHours`, solo lectura. Se elimina si `returnValue === "confirm"`. Tocar el backdrop cierra cualquiera de los dos diálogos.
-  - El botón "Cerrar" de texto se reemplaza por la × (`value="cancel" formnovalidate`).
+  - El botón "Cerrar" de texto se reemplaza por la × (`type="button"` que llama a `close("cancel")`; ver §6, Fase 7).
 - **`SettingsForm.astro`:** `novalidate` y `validateField` en `blur`, en `input` (si ya es inválido) y en `submit`. Si hay errores, se enfoca el primer campo inválido. Nuevo `#settings-status` (`role="status"`) en lugar de cambiar el texto del botón.
 - **Calculadora:** solo markup y textos. Los resultados llevan `aria-live="polite"`.
 
@@ -204,15 +204,15 @@ Los IDs actuales se conservan. Solo cambia esto:
 ### Fase 7: Diálogos
 - **Depende de:** Fase 6.
 - **Archivos:** `ShiftEditDialog.astro`, `DeleteConfirmDialog.astro`, `ShiftHistory.astro`, `lib/shiftHistory.ts` (solo los diálogos).
-- [ ] Hoja inferior en móvil y diálogo centrado desde `sm`.
-- [ ] Confirmación con el foco inicial en "Cancelar".
-- [ ] Cambios de §3.
+- [x] Hoja inferior en móvil y diálogo centrado desde `sm`.
+- [x] Confirmación con el foco inicial en "Cancelar".
+- [x] Cambios de §3.
 - **Aceptación:**
-  - [ ] No queda `confirm(`.
-  - [ ] Los tres errores se ven en línea, se anuncian (`role="alert"`) y el diálogo no se cierra.
-  - [ ] Cancelar, Esc o tocar fuera no borran nada.
-  - [ ] Eliminar borra y actualiza las estadísticas.
-  - [ ] La hoja respeta la safe area inferior.
+  - [x] No queda `confirm(`.
+  - [x] Los tres errores se ven en línea, llevan `role="alert"` y el diálogo no se cierra. Falta oírlos con un lector de pantalla (ver §6).
+  - [x] Cancelar, Esc o tocar fuera no borran nada.
+  - [x] Eliminar borra y actualiza las estadísticas.
+  - [ ] La hoja respeta la safe area inferior. El padding usa `env(safe-area-inset-bottom)`, pero falta verlo en un iPhone real.
 - **Prompt:** `Lee docs/ui-redesign-plan.md y CLAUDE.md. Ejecuta solo la Fase 7.`
 
 ### Fase 8: Calculadora y Ajustes
@@ -252,7 +252,7 @@ Los IDs actuales se conservan. Solo cambia esto:
 | 4. Turno y esfera | Hecha | 2026-12-01 | Se agregó `overflow-x-clip` a `.page` en `BaseLayout` (fuera de la fase). Verificado en Chromium headless con datos de prueba. Falta la verificación manual común (ver §6). |
 | 5. Progreso y layout | Hecha | 2026-12-02 | Se agregó `lib/loadAnimation.ts` y se cambió `CurrentShiftCard` para usarlo (fuera de la fase). Porcentaje truncado, no redondeado. Verificado en Chromium headless con datos de prueba. Falta la verificación manual común y decidir el corte del halo de la esfera (ver §6). |
 | 6. Historial | Hecha | 2026-12-02 | Se agregó `lib/dateNames.ts` y `TodayDate` lo usa (fuera de la fase). Verificado en Chromium headless con datos de prueba; duraciones iguales a las de antes, minuto a minuto. Falta la verificación manual común (ver §6). |
-| 7. Diálogos | Pendiente | | |
+| 7. Diálogos | Hecha | 2026-12-02 | `tabindex="-1"` en `#history-title` (fuera de lo previsto en la fase). La × es `type="button"` y las columnas de fecha y hora son iguales (desvíos). Verificado en Chromium headless con datos de prueba. Falta la verificación manual común, la safe area y el lector de pantalla (ver §6). |
 | 8. Calculadora y Ajustes | Pendiente | | |
 | 9. Limpieza y verificación | Pendiente | | |
 
@@ -383,6 +383,43 @@ _(Cada sesión anota aquí, con la fecha, los desvíos respecto al plan y los pe
   - lector de pantalla en las filas ("Editar turno del …");
   - hover y presión con mouse y táctil reales;
   - comparar con el prototipo en DevTools.
+
+### Fase 7 (2026-12-02)
+
+- **Cómo se verificó:** `pnpm preview` y Chromium headless con un perfil temporal (ya borrado), en en-US y es-MX (`--lang`), con zona horaria `America/Mexico_City`, `localStorage` sembrado por CDP y el service worker desactivado en la prueba. Datos: un turno de 4 h, uno de 3 h 40 min, uno de 20 min (0 h con redondeo a partir de 30), uno de 1 h, uno que cruza la medianoche y uno en curso. Casos:
+  - los 3 errores, el mismo error dos veces, y corregirlo y guardar (con clic y con Enter);
+  - editar un turno terminado y uno en curso, y terminar uno en curso dejando la fecha de salida vacía;
+  - Esc, ×, Cancelar y backdrop en los dos diálogos, y arrastres de dentro hacia fuera y al revés;
+  - eliminar cada turno comparando las horas realizadas antes y después con el texto;
+  - foco al abrir, al cerrar, al cancelar y al eliminar, incluido el último turno;
+  - Tab y Espacio, y reduced motion y reduced transparency emulados;
+  - capturas a 360×800, 390×844, 1280×800 y 390×450 (teclado simulado), comparadas con el prototipo.
+- **Fuera de lo previsto en la fase: `#history-title` lleva `tabindex="-1"`**, para recibir el foco al eliminar el último turno. Las filas no cambiaron.
+- **Desvíos del prototipo:**
+  - **La × es `type="button"` y llama a `close("cancel")`.** Como primer botón `submit` del formulario, era el botón por defecto: Enter en un campo cerraba sin guardar. El "Cerrar" anterior tenía el mismo fallo. Ahora Enter guarda.
+  - **Columnas de fecha y hora iguales** (`grid-cols-2`, no `1.4fr / 1fr`). A 360px, la hora se cortaba en es-MX ("10:00 p.m.", 129px) y en en-US. Con columnas iguales, las dos caben (152px).
+  - **Texto de eliminar:** "se restará 1 hora" en singular, y "No cambia tu progreso." si el turno terminado no suma horas (el prototipo diría "se restarán 0 horas").
+  - Con el error de la entrada se marca solo el campo vacío.
+- **Comportamiento:**
+  - El texto de eliminar usa `countShiftHours(getShiftMinutes(…), minMinutesToRound)`, que es lo que ese turno suma en `getTotalHours`. Un turno en curso no suma. Se comprobó en cada eliminación: 4, 0 (en curso), 0 (20 min), 1, 4 y 4 h.
+  - Un error repetido se vacía y se vuelve a escribir a los 100 ms, para que `role="alert"` lo anuncie otra vez. Mientras tanto se conserva la altura, así que los botones no saltan.
+  - El backdrop cierra el diálogo solo si el `pointerdown` y el `click` caen fuera de su rectángulo. Así no lo cierra un arrastre que empiece dentro ni un clic en su barra de scroll. Esc es nativo y cierra solo el diálogo de arriba.
+  - Foco:
+    - Al abrir la edición va a la ×; al abrir la confirmación, a "Cancelar".
+    - Al cancelar la confirmación vuelve a "Eliminar turno", con lo escrito intacto.
+    - Al cerrar la edición va a la fila del mismo turno, que ya es un nodo nuevo. Al eliminar va a la fila siguiente o a la anterior, y si no quedan turnos, a `#history-title`.
+  - **Reduced motion:** la regla global (`*, ::before, ::after`) no alcanza a `::backdrop`. Por eso el fade del backdrop lleva `motion-safe:`. Con `reduce`, `document.getAnimations()` queda vacío.
+  - **Margen del `<dialog>`:** el preflight de Tailwind pone `margin: 0`, así que el `margin: auto` de los diálogos se pone a mano (`m-auto mb-0 sm:mb-auto`). Además, `glass-sheet` declara el borde completo, por eso el borde inferior de la hoja se quita con `max-sm:border-b-0!`.
+- **`-webkit-backdrop-filter` (ver Fase 2):**
+  - El build también lo quita de la condición de `@supports`, que queda como `not ((backdrop-filter…) or (backdrop-filter…))`. Así, en Safari e iOS 17 o anterior se aplica el fallback y la hoja, la nav y la tarjeta salen con fondo sólido `#141414`, sin blur. Se leen bien y no hay fallo funcional; solo se pierde el aspecto de vidrio.
+  - En una prueba directa, lightningcss conserva el prefijo con los targets de Tailwind (Safari 16.4) y lo quita sin targets o solo con Chrome. Lo quita un paso posterior del build de Astro/Vite; no se identificó cuál. No se corrigió.
+- **Teclado virtual:** en el celular, los campos de fecha y hora abren selectores nativos, no el teclado. Con un viewport de 390×450, la hoja mide `100dvh - 16px` y tiene scroll, y "Eliminar turno" se puede alcanzar.
+- **Verificación manual pendiente:**
+  - safe area inferior y selectores de fecha y hora en un iPhone y un Android reales;
+  - que el lector de pantalla anuncie los errores, también el repetido, y lea los diálogos;
+  - tocar el backdrop en iOS Safari;
+  - comparar con el prototipo en DevTools en tu navegador;
+  - registrar, calcular y guardar ajustes con la UI real.
 
 ## 7. Riesgos
 
