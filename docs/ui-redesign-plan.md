@@ -193,12 +193,12 @@ Los IDs actuales se conservan. Solo cambia esto:
 ### Fase 6: Historial
 - **Depende de:** Fase 3.
 - **Archivos:** `ShiftHistory.astro`, `lib/shiftHistory.ts` (solo filas y render).
-- [ ] Lista, plantilla de fila, estado vacío y los formatos de §3.
+- [x] Lista, plantilla de fila, estado vacío y los formatos de §3.
 - **Aceptación:**
-  - [ ] Mismo orden y mismos datos que antes.
-  - [ ] Filas de al menos 64px.
-  - [ ] "(+1 d)" en turnos que cruzan la medianoche.
-  - [ ] Con `shifts` vacío se ve el estado vacío.
+  - [x] Mismo orden y mismos datos que antes.
+  - [x] Filas de al menos 64px.
+  - [x] "(+1 d)" en turnos que cruzan la medianoche.
+  - [x] Con `shifts` vacío se ve el estado vacío.
 - **Prompt:** `Lee docs/ui-redesign-plan.md y CLAUDE.md. Ejecuta solo la Fase 6.`
 
 ### Fase 7: Diálogos
@@ -251,7 +251,7 @@ Los IDs actuales se conservan. Solo cambia esto:
 | 3. Primitivas | Hecha | 2026-11-30 | Se agregó `FieldError`. Verificado en Chromium headless con una página temporal (ya borrada). Falta la verificación manual común (ver §6). |
 | 4. Turno y esfera | Hecha | 2026-12-01 | Se agregó `overflow-x-clip` a `.page` en `BaseLayout` (fuera de la fase). Verificado en Chromium headless con datos de prueba. Falta la verificación manual común (ver §6). |
 | 5. Progreso y layout | Hecha | 2026-12-02 | Se agregó `lib/loadAnimation.ts` y se cambió `CurrentShiftCard` para usarlo (fuera de la fase). Porcentaje truncado, no redondeado. Verificado en Chromium headless con datos de prueba. Falta la verificación manual común y decidir el corte del halo de la esfera (ver §6). |
-| 6. Historial | Pendiente | | |
+| 6. Historial | Hecha | 2026-12-02 | Se agregó `lib/dateNames.ts` y `TodayDate` lo usa (fuera de la fase). Verificado en Chromium headless con datos de prueba; duraciones iguales a las de antes, minuto a minuto. Falta la verificación manual común (ver §6). |
 | 7. Diálogos | Pendiente | | |
 | 8. Calculadora y Ajustes | Pendiente | | |
 | 9. Limpieza y verificación | Pendiente | | |
@@ -363,6 +363,26 @@ _(Cada sesión anota aquí, con la fecha, los desvíos respecto al plan y los pe
   - que el lector de pantalla anuncie el resultado de la proyección al cambiar los selects y lea la barra ("Avance del servicio social, 37.2");
   - comparar con el prototipo en DevTools en tu navegador, y ver el corte del halo a 1280px;
   - selects nativos en iOS y Android.
+
+### Fase 6 (2026-12-02)
+
+- **Cómo se verificó:** `pnpm preview` y Chromium headless con un perfil temporal (ya borrado), zona horaria `America/Mexico_City` y `localStorage` sembrado por CDP. Casos: turno en curso, de 0 min, de 59 min con segundos en `startedAt`, de 4 h exactas, de más de 10 h, que cruza la medianoche, de más de un día (`+2 d`), uno en formato antiguo (`date`/`start`/`end`) y uno de enero, insertados fuera de orden. Las duraciones se compararon minuto a minuto con una reimplementación del render anterior (`Xh Ym`), igual que el orden. También: estado vacío con `[]` y sin claves, renders tras registrar entrada y salida, editar (formulario real) y eliminar (`confirm()` cancelado y aceptado), abrir filas con clic, Enter y Espacio, filas ≥ 64px (miden 69.5px) a 360, 390 y 1280 con el rango más largo en una línea, sin scroll horizontal, foco con Tab, hover y `:active` forzados (con `hover: hover`), reduced motion y capturas comparadas con el prototipo.
+- **Fuera de la fase: `lib/dateNames.ts` (nuevo) y `TodayDate.astro`.** El helper exporta `formatLongDate` ("miércoles 2 de diciembre", lo usa `TodayDate`) y `formatShortDate` ("mié 2 dic", filas). Los nombres viven en arreglos fijos. `TodayDate` muestra el mismo texto que antes.
+- **Markup:**
+  - La sección usa `aria-labelledby="history-title"` (ID nuevo). Ya no lleva `mt-4`.
+  - El encabezado se hace en `ShiftHistory.astro`, sin `PanelHeader`.
+  - La lista y el estado vacío son `Panel` (`as="ul"` y `as="div"`).
+  - Cada fila lleva en la plantilla la duración y una `<Tag active data-field="status">En curso</Tag>`; el script quita la que no aplica. No hay `innerHTML`.
+  - El botón de la fila lleva `data-active` si el turno está en curso (sin estilos asociados, como en el prototipo).
+  - El nombre accesible empieza con "Editar turno del" (`sr-only`).
+- **Contador:** muestra "0 turnos" junto al estado vacío, como el prototipo.
+- **Desvío menor del prototipo:** en el prototipo la tag de la fila va dentro de `.row__dur` y hereda su `letter-spacing: -0.03em`, así que se ve algo más apretada. Aquí la tag es hermana de la duración y se ve igual que la `Tag` de la tarjeta del turno.
+- **Para la Fase 7:** `formatRange` (en `lib/shiftHistory.ts`) y `formatShortDate` sirven para el subtítulo `#edit-dialog-subtitle` (`${fecha}, ${rango en minúsculas}`) y para el texto de la confirmación de eliminar. El diálogo, `confirm()`, `setCustomValidity` y `reportValidity` no se tocaron.
+- **Verificación manual pendiente:**
+  - registrar, editar y eliminar con la UI real en tu navegador y en el celular;
+  - lector de pantalla en las filas ("Editar turno del …");
+  - hover y presión con mouse y táctil reales;
+  - comparar con el prototipo en DevTools.
 
 ## 7. Riesgos
 
