@@ -182,12 +182,12 @@ Los IDs actuales se conservan. Solo cambia esto:
 ### Fase 5: Progreso, Proyección y layout de Inicio
 - **Depende de:** Fase 3.
 - **Archivos:** `ProgressStats.astro`, `index.astro`.
-- [ ] Dos paneles y los cambios de §3.
-- [ ] Grid con `lg:grid-cols-2` y `wide`.
+- [x] Dos paneles y los cambios de §3.
+- [x] Grid con `lg:grid-cols-2` y `wide`.
 - **Aceptación:**
-  - [ ] Los números coinciden con los de antes.
-  - [ ] Los selects de proyección no modifican los ajustes guardados.
-  - [ ] Dos columnas a 1280px.
+  - [x] Los números coinciden con los de antes.
+  - [x] Los selects de proyección no modifican los ajustes guardados.
+  - [x] Dos columnas a 1280px.
 - **Prompt:** `Lee docs/ui-redesign-plan.md y CLAUDE.md. Ejecuta solo la Fase 5.`
 
 ### Fase 6: Historial
@@ -250,7 +250,7 @@ Los IDs actuales se conservan. Solo cambia esto:
 | 2. Navegación | Hecha | 2026-11-30 | Se agregó `scroll-padding-bottom` para que el foco no quede bajo la nav. Falta comprobar el crossfade y la verificación manual común (ver §6). |
 | 3. Primitivas | Hecha | 2026-11-30 | Se agregó `FieldError`. Verificado en Chromium headless con una página temporal (ya borrada). Falta la verificación manual común (ver §6). |
 | 4. Turno y esfera | Hecha | 2026-12-01 | Se agregó `overflow-x-clip` a `.page` en `BaseLayout` (fuera de la fase). Verificado en Chromium headless con datos de prueba. Falta la verificación manual común (ver §6). |
-| 5. Progreso y layout | Pendiente | | |
+| 5. Progreso y layout | Hecha | 2026-12-02 | Se agregó `lib/loadAnimation.ts` y se cambió `CurrentShiftCard` para usarlo (fuera de la fase). Porcentaje truncado, no redondeado. Verificado en Chromium headless con datos de prueba. Falta la verificación manual común y decidir el corte del halo de la esfera (ver §6). |
 | 6. Historial | Pendiente | | |
 | 7. Diálogos | Pendiente | | |
 | 8. Calculadora y Ajustes | Pendiente | | |
@@ -346,6 +346,23 @@ _(Cada sesión anota aquí, con la fecha, los desvíos respecto al plan y los pe
   - lector de pantalla: la regla anuncia "N % del turno" y la esfera se ignora;
   - comparar con el prototipo en DevTools en tu navegador;
   - editar, eliminar, calcular y guardar ajustes (no cambian en esta fase).
+
+### Fase 5 (2026-12-02)
+
+- **Cómo se verificó:** `pnpm preview` y Chromium headless con un perfil temporal (ya borrado), `localStorage` sembrado por CDP. Casos: sin turnos y sin claves en `localStorage`, horas iniciales 157 con 5 turnos, meta justa (480/480), meta superada (492/480), 1999 de 2000 h, cambios de los 3 selects, evento `storage` desde otra pestaña y un render posterior al registrar la salida. Los números se compararon con una reimplementación independiente del cálculo anterior. También: sin scroll horizontal a 360, 390 y 1280, orden de las columnas, reduced motion, Tab por los selects y capturas comparadas con el prototipo.
+- **Fuera de la fase: `lib/loadAnimation.ts` (nuevo) y `CurrentShiftCard.astro`.** En el build, cada componente carga su propio `<script type="module" src>`, y el navegador puede pintar entre uno y otro. Si un script vuelve a agregar `is-loading` después de que el otro lo quitó, la barra del otro regresa a 0 y se vuelve a llenar. `renderOnLoad(render)` guarda el estado en el módulo, que Vite deja en un chunk compartido: solo la primera llamada agrega la clase y la quita tras dos `requestAnimationFrame`. Si una llamada llega cuando ya terminó, solo renderiza; la barra ya se pintó en 0, así que la transición la llena igual. `CurrentShiftCard` cambió solo sus 3 últimas líneas. Se midió cuadro por cuadro en tres órdenes (normal, con ProgressStats retrasado 500 ms y con los scripts invertidos): `is-loading` se agrega y se quita una sola vez, y ninguna barra baja. **Las fases que agreguen barras deben usar `renderOnLoad`.**
+- **Desvíos del prototipo:**
+  - **Porcentaje truncado:** `toFixed(1)` redondea 99.95 a `100.0`. Se usa `Math.min(1000, Math.floor(completed * 1000 / total)) / 10` (enteros, sin error de coma flotante): 1999/2000 muestra `99.9 %`, y `100.0 %` solo al llegar a la meta. `aria-valuenow` lleva el mismo valor (`"99.9"`). El ancho de la barra sigue usando el valor exacto.
+  - **Servicio terminado:** se conserva "¡Servicio terminado!" (el prototipo dice "Servicio terminado"). La etiqueta "A este ritmo terminarías en" (`#projection-label`, ID nuevo) se oculta con `hidden` en ese estado.
+  - **`aria-live`:** `#projection-result-display` solo se reescribe si el texto cambia, para que un `shifts-updated` sin cambios no se anuncie de nuevo.
+- **Markup:** `#completed-hours-display` y `#remaining-hours-display` son `<span>` con solo el número, seguidos de un `<small>h</small>` estático. La barra es `ProgressBar` con `id="progress-track"` y `fillId="progress-bar"`. `ProgressStats` renderiza dos `Panel` hermanos, sin envoltorio; los espacios los da el grid de `index.astro` (`gap-4`, y `lg:gap-6` entre columnas).
+- **Para la Fase 6:** `ShiftHistory.astro` conserva `mt-4` en su `<section>`. Hoy deja 32px entre Proyección y el Historial en móvil, y desde 1024px el Historial empieza 16px más abajo que la tarjeta. Al rehacerlo, quita ese margen: el grid ya da los espacios.
+- **Esfera en dos columnas (decisión pendiente):** las marcas llegan unos 20px a la derecha de la tarjeta y terminan unos 4px antes del Historial, como en el prototipo. El halo, en cambio, se recorta con un **corte vertical recto** en el borde del contenedor (100px a la derecha de la tarjeta), que cruza el título "Historial" y el lado izquierdo de su panel. El prototipo tiene el mismo corte (`inset: -120px -100px 0` con `overflow: hidden`). El corte también queda dentro del viewport entre 640 y 1023px, a la derecha de la tarjeta. Una opción es una máscara en `ShiftDial` que desvanezca los últimos ~80px del contenedor, en lugar de cortarlo. No se aplicó porque `ShiftDial` no es de esta fase.
+- **Verificación manual pendiente:**
+  - registrar entrada y salida, editar, eliminar, calcular y guardar ajustes con la UI real (aquí solo se simuló el cambio de `localStorage`);
+  - que el lector de pantalla anuncie el resultado de la proyección al cambiar los selects y lea la barra ("Avance del servicio social, 37.2");
+  - comparar con el prototipo en DevTools en tu navegador, y ver el corte del halo a 1280px;
+  - selects nativos en iOS y Android.
 
 ## 7. Riesgos
 
