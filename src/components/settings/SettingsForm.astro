@@ -1,4 +1,5 @@
 ---
+import Panel from "@/components/ui/Panel.astro";
 import Field from "@/components/ui/Field.astro";
 import Input from "@/components/ui/Input.astro";
 import Button from "@/components/ui/Button.astro";
@@ -6,44 +7,75 @@ import DaysSelect from "@/components/ui/DaysSelect.astro";
 import HoursSelect from "@/components/ui/HoursSelect.astro";
 ---
 
-<section class="mt-4">
-    <form id="settings-form" class="rounded-xl border border-zinc-800 bg-zinc-900 p-6 space-y-6">
+<Panel as="form" id="settings-form" novalidate>
+    <Field label="Total de horas del servicio social" labelFor="total-hours-input" error class="px-5 py-4">
+        <Input
+            type="number"
+            inputmode="numeric"
+            id="total-hours-input"
+            min="1"
+            max="9999"
+            step="1"
+            required
+            aria-describedby="total-hours-input-error"
+        />
+    </Field>
 
-        <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <Field label="Total de horas del servicio social" labelFor="total-hours-input">
-                <Input type="number" id="total-hours-input" min="1" max="9999" step="1" required />
-            </Field>
+    <Field label="Horas que ya tenías antes de usar la app" labelFor="initial-hours-input" error class="px-5 py-4">
+        <Input
+            type="number"
+            inputmode="numeric"
+            id="initial-hours-input"
+            min="0"
+            max="9999"
+            step="1"
+            required
+            aria-describedby="initial-hours-input-error"
+        />
+    </Field>
 
-            <Field label="Horas previamente realizadas" labelFor="initial-hours-input">
-                <Input type="number" id="initial-hours-input" min="0" max="9999" step="1" required />
-            </Field>
+    <Field
+        label="Minutos mínimos para contar una hora extra"
+        labelFor="min-minutes-to-round-input"
+        hint="Con 0, cualquier minuto extra suma una hora. Con 60, nunca se redondea."
+        error
+        class="px-5 py-4"
+    >
+        <Input
+            type="number"
+            inputmode="numeric"
+            id="min-minutes-to-round-input"
+            min="0"
+            max="60"
+            step="1"
+            required
+            aria-describedby="min-minutes-to-round-input-hint min-minutes-to-round-input-error"
+        />
+    </Field>
 
-            <Field
-                label="Minutos mínimos para redondear a hora"
-                labelFor="min-minutes-to-round-input"
-                hint="0 = cualquier minuto extra cuenta como hora; 60 = nunca se redondea."
-            >
-                <Input type="number" id="min-minutes-to-round-input" min="0" max="60" step="1" required />
-            </Field>
+    <div class="grid grid-cols-2">
+        <Field label="Jornada habitual" labelFor="default-shift-hours-select" class="py-4 pr-2 pl-5">
+            <HoursSelect id="default-shift-hours-select" />
+        </Field>
+        <Field label="Días a la semana" labelFor="days-per-week-select" class="py-4 pr-5 pl-2">
+            <DaysSelect id="days-per-week-select" />
+        </Field>
+    </div>
 
-            <Field label="Horas por defecto de la jornada" labelFor="default-shift-hours-select">
-                <HoursSelect id="default-shift-hours-select" />
-            </Field>
-
-            <Field label="Días de asistencia por semana" labelFor="days-per-week-select">
-                <DaysSelect id="days-per-week-select" />
-            </Field>
-        </div>
-
-        <Button type="submit" id="save-settings-button" class="w-full mt-4">
-            Guardar ajustes
-        </Button>
-    </form>
-</section>
+    <div class="px-5 pt-4 pb-5">
+        <Button type="submit" id="save-settings-button" class="w-full">Guardar ajustes</Button>
+        <p id="settings-status" role="status" class="mt-2.5 min-h-[1.45em] text-center text-label leading-[1.45]"></p>
+    </div>
+</Panel>
 
 <script>
     import { getSettings, saveSettings } from "@/config/settings";
+    import { validateField } from "@/lib/fieldError";
     import { $ } from "@/lib/dom";
+
+    // Empty the status first, so saving twice in a row is announced again.
+    const REANNOUNCE_DELAY_MS = 100;
+    const SAVED_MESSAGE = "Ajustes guardados.";
 
     const settingsForm = $<HTMLFormElement>("#settings-form");
     const totalHoursInput = $<HTMLInputElement>("#total-hours-input");
@@ -51,9 +83,20 @@ import HoursSelect from "@/components/ui/HoursSelect.astro";
     const minMinutesToRoundHourInput = $<HTMLInputElement>("#min-minutes-to-round-input");
     const defaultShiftHoursSelect = $<HTMLSelectElement>("#default-shift-hours-select");
     const daysPerWeekSelect = $<HTMLSelectElement>("#days-per-week-select");
-    const saveSettingsButton = $<HTMLButtonElement>("#save-settings-button");
+    const settingsStatus = $<HTMLParagraphElement>("#settings-status");
 
-    const SAVE_LABEL = saveSettingsButton.textContent;
+    const numberInputs = [totalHoursInput, initialHoursInput, minMinutesToRoundHourInput];
+    let statusTimer: number | undefined;
+
+    const setStatus = (message: string) => {
+        window.clearTimeout(statusTimer);
+        settingsStatus.textContent = "";
+        if (!message) return;
+
+        statusTimer = window.setTimeout(() => {
+            settingsStatus.textContent = message;
+        }, REANNOUNCE_DELAY_MS);
+    };
 
     const fillForm = () => {
         const settings = getSettings();
@@ -65,8 +108,28 @@ import HoursSelect from "@/components/ui/HoursSelect.astro";
     };
 
     fillForm();
+
+    for (const input of numberInputs) {
+        input.addEventListener("blur", () => validateField(input));
+        input.addEventListener("input", () => {
+            if (input.hasAttribute("aria-invalid")) validateField(input);
+        });
+    }
+
+    // The saved message stays until the form is edited again (fillForm does not fire these events).
+    settingsForm.addEventListener("input", () => setStatus(""));
+    settingsForm.addEventListener("change", () => setStatus(""));
+
     settingsForm.addEventListener("submit", (event) => {
         event.preventDefault();
+
+        // Validate every field (no short-circuit) so all errors show at once.
+        const invalid = numberInputs.filter((input) => !validateField(input));
+        if (invalid.length > 0) {
+            setStatus("");
+            invalid[0].focus();
+            return;
+        }
 
         saveSettings({
             totalHours: Number(totalHoursInput.value),
@@ -77,10 +140,6 @@ import HoursSelect from "@/components/ui/HoursSelect.astro";
         });
         fillForm(); // Show the sanitized values that were actually stored.
 
-        saveSettingsButton.textContent = "¡Ajustes guardados!";
-        setTimeout(() => {
-            saveSettingsButton.textContent = SAVE_LABEL;
-        }, 2000);
+        setStatus(SAVED_MESSAGE);
     });
 </script>
-
