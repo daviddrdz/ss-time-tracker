@@ -12,14 +12,15 @@ import TodayDate from "@/components/layout/TodayDate.astro";
 
     <!-- One column on mobile; from lg, shift, lunch break, progress and projection on the left and history on the right. -->
     <div class="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
-        <div class="grid content-start gap-4">
+        <!-- data-history-limit: from lg, the history shows as many shifts as fit next to this column. -->
+        <div class="grid content-start gap-4" data-history-limit>
             <CurrentShiftCard />
             <LunchBreakCard />
             <ProgressStats />
         </div>
 
         <div class="grid content-start gap-4">
-            <ShiftHistory />
+            <ShiftHistory preview />
         </div>
     </div>
 </BaseLayout>

@@ -1,8 +1,9 @@
 ---
 import Icon, { type IconName } from "@/components/ui/Icon.astro";
 
-const links: { href: string; label: string; icon: IconName }[] = [
-    { href: "/", label: "Inicio", icon: "clock" },
+// `also`: other paths that mark the link as current (the full history belongs to the home page).
+const links: { href: string; label: string; icon: IconName; also?: string[] }[] = [
+    { href: "/", label: "Inicio", icon: "clock", also: ["/history"] },
     { href: "/calculator", label: "Calculadora", icon: "calculator" },
     { href: "/settings", label: "Ajustes", icon: "sliders" },
 ];
@@ -19,9 +20,9 @@ const navClass = [
 
 const linkClass = [
     "flex h-13 flex-col items-center justify-center gap-0.5 rounded-full text-nav text-ink-muted",
-    "transition-colors duration-200 not-aria-[current=page]:hover:text-white",
-    "aria-[current=page]:bg-white/15 aria-[current=page]:text-white",
-    "aria-[current=page]:shadow-[inset_0_1px_0_rgb(255_255_255/0.18)]",
+    "transition-colors duration-200 not-data-current:hover:text-white",
+    "data-current:bg-white/15 data-current:text-white",
+    "data-current:shadow-[inset_0_1px_0_rgb(255_255_255/0.18)]",
     "focus-visible:-outline-offset-2",
 ].join(" ");
 ---
@@ -29,12 +30,16 @@ const linkClass = [
 <nav aria-label="Navegación principal" class={navClass}>
     <div class="grid grid-cols-3 gap-1">
         {
-            links.map(({ href, label, icon }) => (
-                <a href={href} aria-current={href === currentPath ? "page" : undefined} class={linkClass}>
-                    <Icon name={icon} class="size-5.5" />
-                    <span>{label}</span>
-                </a>
-            ))
+            links.map(({ href, label, icon, also = [] }) => {
+                // On a sub-page the link is highlighted, but it is not the current page.
+                const current = href === currentPath ? "page" : also.includes(currentPath) ? "true" : undefined;
+                return (
+                    <a href={href} aria-current={current} data-current={current ? "" : undefined} class={linkClass}>
+                        <Icon name={icon} class="size-5.5" />
+                        <span>{label}</span>
+                    </a>
+                );
+            })
         }
     </div>
 </nav>

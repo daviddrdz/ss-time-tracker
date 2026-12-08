@@ -4,20 +4,55 @@ import DeleteConfirmDialog from "@/components/shifts/DeleteConfirmDialog.astro";
 import Panel from "@/components/ui/Panel.astro";
 import Tag from "@/components/ui/Tag.astro";
 import Icon from "@/components/ui/Icon.astro";
+
+interface Props {
+    /** Heading of the section. */
+    title?: string;
+    /**
+     * Home preview: the 5 latest shifts below lg; from lg, as many as fit next to the element marked with
+     * [data-history-limit] (the left column). A link to /history appears when some shifts are left out.
+     */
+    preview?: boolean;
+}
+
+const { title = "Historial", preview = false } = Astro.props;
+
+// Glass only on the home page from lg: in two columns the shift dial is centered on the page and passes behind.
+const glassClass = preview ? "lg:panel-glass" : "";
+// From lg the script may stretch the panel to the left column's bottom; the link then stays at the bottom.
+const previewPanelClass = preview ? "lg:flex lg:flex-col" : "";
 ---
 
-<section aria-labelledby="history-title">
+<section aria-labelledby="history-title" data-preview={preview || undefined}>
     <!-- Section header outside the card (PanelHeader only covers headers inside a panel). -->
     <div class="flex items-baseline justify-between gap-3 px-1 pt-1 pb-2.5">
         <!-- tabindex="-1": receives the focus after deleting the last shift. -->
-        <h2 id="history-title" tabindex="-1" class="text-heading">Historial</h2>
+        <h2 id="history-title" tabindex="-1" class="text-heading">{title}</h2>
         <span id="history-count" class="text-label text-ink-muted"></span>
     </div>
 
-    <!-- Glass from lg: in two columns the shift dial is centered on the page and passes behind this panel. -->
-    <Panel as="ul" id="history-list" class="p-1.5 lg:panel-glass"></Panel>
+    <Panel as="div" id="history-panel" class={`p-1.5 ${glassClass} ${previewPanelClass}`}>
+        <ul id="history-list"></ul>
+        {
+            preview && (
+                <a
+                    href="/history"
+                    id="history-all-link"
+                    hidden
+                    class:list={[
+                        "flex min-h-12 items-center justify-between gap-3 rounded-row border-t border-hairline lg:mt-auto",
+                        "py-3 pr-2.5 pl-3.5 text-[15px] font-semibold text-ink transition-colors duration-150",
+                        "hover:bg-white/6 focus-visible:-outline-offset-2 active:bg-white/8",
+                    ]}
+                >
+                    Ver todo el historial
+                    <Icon name="chevron-right" class="size-4.5 text-ink-muted" />
+                </a>
+            )
+        }
+    </Panel>
 
-    <Panel as="div" id="history-empty-message" class="grid gap-1 px-5 py-6 lg:panel-glass" hidden>
+    <Panel as="div" id="history-empty-message" class={`grid gap-1 px-5 py-6 ${glassClass}`} hidden>
         <p>Aún no hay turnos.</p>
         <p class="text-label text-ink-muted">Cuando registres tu entrada, cada turno aparecerá aquí.</p>
     </Panel>

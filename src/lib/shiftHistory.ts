@@ -87,7 +87,15 @@ const closeOnBackdrop = (dialog: HTMLDialogElement): void => {
 /** Delay between clearing and rewriting a repeated error, so screen readers announce it again. */
 const REANNOUNCE_DELAY_MS = 100;
 
+/** Shifts shown on the home page below lg. */
+const PREVIEW_ROWS = 5;
+
+/** Same breakpoint as Tailwind's lg, where the home page switches to two columns. */
+const TWO_COLUMNS_QUERY = "(min-width: 64rem)";
+
 export const initShiftHistory = (): void => {
+    const historySection = $<HTMLElement>("section[aria-labelledby='history-title']");
+    const historyPanel = $<HTMLDivElement>("#history-panel");
     const historyList = $<HTMLUListElement>("#history-list");
     const historyCount = $<HTMLSpanElement>("#history-count");
     const emptyMessage = $<HTMLDivElement>("#history-empty-message");
@@ -138,9 +146,72 @@ export const initShiftHistory = (): void => {
 
         historyCount.textContent = formatShiftCount(shifts.length);
         emptyMessage.hidden = shifts.length > 0;
-        historyList.hidden = shifts.length === 0;
+        historyPanel.hidden = shifts.length === 0;
         historyList.replaceChildren(...shifts.map(createShiftRow));
+        fitPreview();
     };
+
+    // ---- Home preview ----
+
+    const isPreview = historySection.hasAttribute("data-preview");
+    const allLink = isPreview ? $<HTMLAnchorElement>("#history-all-link") : null;
+    const limitElement = document.querySelector<HTMLElement>("[data-history-limit]");
+    const twoColumns = window.matchMedia(TWO_COLUMNS_QUERY);
+
+    /** Hides the rows past `count` and shows the link to /history when any row is hidden. */
+    const showRows = (rows: HTMLLIElement[], count: number): void => {
+        rows.forEach((row, index) => (row.hidden = index >= count));
+        if (allLink) allLink.hidden = count >= rows.length;
+    };
+
+    /**
+     * Below lg: the latest PREVIEW_ROWS shifts. From lg: as many whole rows as keep the panel from going past
+     * the bottom of the left column (at least one row is kept). When rows are left out, the panel is stretched
+     * to that bottom so both columns end at the same height.
+     */
+    const fitPreview = (): void => {
+        if (!allLink) return;
+
+        historyPanel.style.minHeight = "";
+        const rows = [...historyList.children] as HTMLLIElement[];
+
+        if (!twoColumns.matches || !limitElement) {
+            showRows(rows, PREVIEW_ROWS);
+            return;
+        }
+
+        // Measure with every row and the link visible, then drop rows from the end until the panel fits.
+        showRows(rows, rows.length);
+        allLink.hidden = false;
+
+        const limit = limitElement.getBoundingClientRect().bottom;
+        const panelBottom = historyPanel.getBoundingClientRect().bottom;
+        const linkHeight = allLink.getBoundingClientRect().height;
+
+        if (panelBottom - linkHeight <= limit) {
+            allLink.hidden = true;
+            return;
+        }
+
+        const heights = rows.map((row) => row.getBoundingClientRect().height);
+        let overflow = panelBottom - limit;
+        let count = rows.length;
+
+        while (count > 1 && overflow > 0) {
+            count -= 1;
+            overflow -= heights[count];
+        }
+
+        showRows(rows, count);
+        historyPanel.style.minHeight = `${limit - historyPanel.getBoundingClientRect().top}px`;
+    };
+
+    if (allLink) {
+        twoColumns.addEventListener("change", fitPreview);
+        // The left column changes height with the lunch break state, the projection text and the fonts.
+        if (limitElement) new ResizeObserver(fitPreview).observe(limitElement);
+        void document.fonts.ready.then(fitPreview);
+    }
 
     // ---- Edit dialog ----
 
@@ -175,7 +246,7 @@ export const initShiftHistory = (): void => {
         const row = shiftId
             ? historyList.querySelector<HTMLButtonElement>(`button[data-shift-id="${CSS.escape(shiftId)}"]`)
             : null;
-        (row ?? historyTitle).focus();
+        (row && !row.closest("li")?.hidden ? row : historyTitle).focus();
     };
 
     const openEditDialog = (shift: Shift): void => {

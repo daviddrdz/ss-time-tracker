@@ -1,0 +1,13 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import ShiftHistory from "@/components/shifts/ShiftHistory.astro";
+---
+
+<BaseLayout
+    title="Historial - Servicio Social"
+    heading="Historial"
+    subtitle="Toca un turno para editarlo"
+    back={{ href: "/", label: "Inicio" }}
+>
+    <ShiftHistory title="Todos los turnos" />
+</BaseLayout>
