@@ -1,0 +1,189 @@
+---
+import Panel from "@/components/ui/Panel.astro";
+import PanelHeader from "@/components/ui/PanelHeader.astro";
+import Tag from "@/components/ui/Tag.astro";
+import ProgressBar from "@/components/ui/ProgressBar.astro";
+import Button from "@/components/ui/Button.astro";
+
+// States (data-state): idle (no shift), ready (shift without a break), active, overdue and done.
+// Figures are muted until the break starts.
+const figure = [
+    "mt-1 font-mono text-figure tabular-nums [&_small]:units",
+    "group-data-[state=idle]:text-ink-muted group-data-[state=ready]:text-ink-muted",
+];
+---
+
+<Panel id="lunch-card" data-state="idle" aria-labelledby="lunch-title" class="group">
+    <PanelHeader title="Comida" titleId="lunch-title">
+        <Tag id="lunch-tag"></Tag>
+    </PanelHeader>
+
+    <div class="grid grid-cols-2">
+        <div class="py-4 pr-2 pl-5">
+            <p id="lunch-time-label" class="text-label text-ink-muted">Vuelves a las</p>
+            <p id="lunch-time-display" class:list={figure}>--:--</p>
+        </div>
+        <div class="border-l border-hairline px-5 py-4">
+            <p id="lunch-remaining-label" class="text-label text-ink-muted">Te quedan</p>
+            <p id="lunch-remaining-display" class:list={figure}>--</p>
+        </div>
+    </div>
+
+    <div class="px-5 pt-1">
+        <ProgressBar id="lunch-progress" fillId="lunch-progress-fill" label="Avance de la comida" size="sm" />
+        <p id="lunch-hint" class="mt-3.5 text-label text-ink-muted"></p>
+    </div>
+
+    <div class="px-5 pt-4 pb-5">
+        <Button id="lunch-button" variant="secondary" class="w-full">Salir a comer</Button>
+    </div>
+</Panel>
+
+<script>
+    import { getSettings } from "@/config/settings";
+    import { MS_PER_MINUTE, formatTime, getActiveShift, getLunchBreakReturn, startOfMinute } from "@/lib/shifts";
+    import { loadShifts, saveShifts, SHIFT_UPDATED_EVENT } from "@/lib/storage";
+    import { renderDuration } from "@/lib/durationDisplay";
+    import { renderOnLoad } from "@/lib/loadAnimation";
+    import { $ } from "@/lib/dom";
+
+    // Finer than the shift card's 30 s: a break is short, so a late minute shows.
+    const REFRESH_MS = 15_000;
+
+    const lunchCard = $<HTMLElement>("#lunch-card");
+    const lunchTag = $<HTMLSpanElement>("#lunch-tag");
+    const timeLabel = $<HTMLParagraphElement>("#lunch-time-label");
+    const timeDisplay = $<HTMLParagraphElement>("#lunch-time-display");
+    const remainingLabel = $<HTMLParagraphElement>("#lunch-remaining-label");
+    const remainingDisplay = $<HTMLParagraphElement>("#lunch-remaining-display");
+    const lunchProgress = $<HTMLDivElement>("#lunch-progress");
+    const lunchProgressFill = $<HTMLDivElement>("#lunch-progress-fill");
+    const lunchHint = $<HTMLParagraphElement>("#lunch-hint");
+    const lunchButton = $<HTMLButtonElement>("#lunch-button");
+
+    type State = "idle" | "ready" | "active" | "overdue" | "done";
+
+    const setProgress = (percent: number) => {
+        const rounded = String(Math.round(percent));
+        lunchProgressFill.style.width = `${percent}%`;
+        lunchProgress.setAttribute("aria-valuenow", rounded);
+        lunchProgress.setAttribute("aria-valuetext", `${rounded} % de la comida`);
+    };
+
+    const setTag = (text: string, { active = false, live = false } = {}) => {
+        lunchTag.textContent = text;
+        lunchTag.toggleAttribute("data-active", active);
+        // Forced toggles leave an existing attribute alone, so the dot only pulses when the break starts.
+        lunchTag.toggleAttribute("data-live", live);
+    };
+
+    const setHint = (text: string) => {
+        lunchHint.textContent = text;
+        lunchHint.hidden = !text;
+    };
+
+    const render = () => {
+        const shift = getActiveShift(loadShifts());
+        const lunchBreak = shift?.lunchBreak;
+        const now = Date.now();
+        let state: State;
+
+        if (!shift) {
+            state = "idle";
+            const { lunchBreakMinutes } = getSettings();
+            setTag(`${lunchBreakMinutes} min`);
+            timeLabel.textContent = "Vuelves a las";
+            timeDisplay.textContent = "--:--";
+            remainingLabel.textContent = "Tienes";
+            remainingDisplay.textContent = "--";
+            setProgress(0);
+            setHint("Registra tu entrada para poder marcar tu hora de comida.");
+            lunchButton.textContent = "Salir a comer";
+            lunchButton.disabled = true;
+        } else if (!lunchBreak) {
+            state = "ready";
+            const { lunchBreakMinutes } = getSettings();
+            setTag(`${lunchBreakMinutes} min`);
+            // What the return time would be if the break started now.
+            timeLabel.textContent = "Volverías a las";
+            const returnIfNow = startOfMinute(new Date(now)).getTime() + lunchBreakMinutes * MS_PER_MINUTE;
+            timeDisplay.textContent = formatTime(new Date(returnIfNow));
+            remainingLabel.textContent = "Tienes";
+            renderDuration(remainingDisplay, lunchBreakMinutes);
+            setProgress(0);
+            setHint("Márcala al salir y aquí verás cuánto te queda para volver.");
+            lunchButton.textContent = "Salir a comer";
+            lunchButton.disabled = false;
+        } else if (lunchBreak.endedAt) {
+            state = "done";
+            const startedAt = Date.parse(lunchBreak.startedAt);
+            const endedAt = Date.parse(lunchBreak.endedAt);
+            const tookMinutes = Math.max(0, Math.round((endedAt - startedAt) / MS_PER_MINUTE));
+            const extraMinutes = tookMinutes - lunchBreak.minutes;
+
+            setTag("Tomada");
+            timeLabel.textContent = "Saliste a las";
+            timeDisplay.textContent = formatTime(new Date(startedAt));
+            remainingLabel.textContent = "Regresaste a las";
+            remainingDisplay.textContent = formatTime(new Date(endedAt));
+            setProgress(Math.min(100, (tookMinutes / lunchBreak.minutes) * 100));
+            setHint(
+                extraMinutes > 0
+                    ? `Tu comida duró ${tookMinutes} min, ${extraMinutes} min de más.`
+                    : `Tu comida duró ${tookMinutes} min.`
+            );
+            lunchButton.textContent = "Comida registrada";
+            lunchButton.disabled = true;
+        } else {
+            const startedAt = Date.parse(lunchBreak.startedAt);
+            const returnAt = getLunchBreakReturn(lunchBreak).getTime();
+            const remainingMs = returnAt - now;
+            state = remainingMs > 0 ? "active" : "overdue";
+
+            timeLabel.textContent = "Vuelves a las";
+            timeDisplay.textContent = formatTime(new Date(returnAt));
+            setProgress(Math.min(100, Math.max(0, ((now - startedAt) / (returnAt - startedAt)) * 100)));
+            setHint("");
+            lunchButton.textContent = "Regresé de comer";
+            lunchButton.disabled = false;
+
+            if (state === "active") {
+                setTag("En curso", { active: true, live: true });
+                remainingLabel.textContent = "Te quedan";
+                renderDuration(remainingDisplay, Math.ceil(remainingMs / MS_PER_MINUTE));
+            } else {
+                setTag("Hora de volver", { active: true });
+                remainingLabel.textContent = "Llevas de más";
+                renderDuration(remainingDisplay, Math.floor(-remainingMs / MS_PER_MINUTE));
+            }
+        }
+
+        lunchCard.dataset.state = state;
+    };
+
+    lunchButton.addEventListener("click", () => {
+        const shifts = loadShifts();
+        const shift = getActiveShift(shifts);
+        if (!shift) return;
+
+        const now = startOfMinute(new Date()).toISOString();
+
+        if (!shift.lunchBreak) {
+            shift.lunchBreak = { startedAt: now, endedAt: null, minutes: getSettings().lunchBreakMinutes };
+        } else if (!shift.lunchBreak.endedAt) {
+            shift.lunchBreak.endedAt = now;
+        } else {
+            return;
+        }
+
+        saveShifts(shifts);
+    });
+
+    window.addEventListener(SHIFT_UPDATED_EVENT, render);
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) render();
+    });
+    setInterval(render, REFRESH_MS);
+
+    renderOnLoad(render);
+</script>

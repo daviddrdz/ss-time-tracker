@@ -1,4 +1,4 @@
-import type { Shift } from "@/types/shift";
+import type { LunchBreak, Shift } from "@/types/shift";
 
 export const STORAGE_KEYS = {
     shifts: "shifts",
@@ -35,6 +35,21 @@ const legacyToISO = (date: string, time: string): string | null => {
     return Number.isNaN(result.getTime()) ? null : result.toISOString();
 };
 
+/** Shifts saved before lunch breaks existed have no `lunchBreak`, so a missing or broken one is just dropped. */
+const normalizeLunchBreak = (raw: unknown): LunchBreak | null => {
+    if (typeof raw !== "object" || raw === null) return null;
+
+    const stored = raw as Record<string, unknown>;
+    const minutes = Number(stored.minutes);
+    if (!isValidTimestamp(stored.startedAt) || !Number.isFinite(minutes) || minutes <= 0) return null;
+
+    return {
+        startedAt: stored.startedAt,
+        endedAt: isValidTimestamp(stored.endedAt) ? stored.endedAt : null,
+        minutes,
+    };
+};
+
 const normalizeShift = (raw: unknown): Shift | null => {
     if (typeof raw !== "object" || raw === null) return null;
 
@@ -57,12 +72,14 @@ const normalizeShift = (raw: unknown): Shift | null => {
     if (!startedAt) return null;
 
     const plannedHours = Number(stored.plannedHours);
+    const lunchBreak = normalizeLunchBreak(stored.lunchBreak);
 
     return {
         id: stored.id,
         startedAt,
         endedAt,
         ...(Number.isFinite(plannedHours) && plannedHours > 0 ? { plannedHours } : {}),
+        ...(lunchBreak ? { lunchBreak } : {}),
     };
 };
 

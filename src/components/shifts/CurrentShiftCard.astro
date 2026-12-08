@@ -161,6 +161,8 @@ const figureState = "group-data-[state=idle]:text-ink-muted group-[.is-stamped]:
 
         if (activeShift) {
             activeShift.endedAt = now;
+            // Clocking out during the lunch break also ends the break.
+            if (activeShift.lunchBreak && !activeShift.lunchBreak.endedAt) activeShift.lunchBreak.endedAt = now;
         } else {
             shifts.push({
                 id: crypto.randomUUID(),

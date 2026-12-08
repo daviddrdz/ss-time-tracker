@@ -1,4 +1,4 @@
-import type { Shift } from "@/types/shift";
+import type { LunchBreak, Shift } from "@/types/shift";
 import type { Settings } from "@/types/settings";
 
 export const MS_PER_MINUTE = 60_000;
@@ -61,6 +61,10 @@ export const getMinutesToReach = (shiftHours: number, minMinutesToRound: number)
     if (minMinutesToRound >= 60) return shiftHours * 60;
     return (shiftHours - 1) * 60 + Math.max(1, minMinutesToRound);
 };
+
+/** When the lunch break should end. */
+export const getLunchBreakReturn = (lunchBreak: LunchBreak): Date =>
+    new Date(Date.parse(lunchBreak.startedAt) + lunchBreak.minutes * MS_PER_MINUTE);
 
 /** Adds minutes to an `HH:MM` time, wrapping around midnight. */
 export const addMinutesToTime = (time: string, minutesToAdd: number): string => {
