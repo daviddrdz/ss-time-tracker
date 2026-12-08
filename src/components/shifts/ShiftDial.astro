@@ -17,15 +17,24 @@ const numerals = [12, 3, 6, 9].map((n, i) => {
 });
 ---
 
-<!-- Extends past the card on the top and sides, and is clipped at its bottom edge so the dial never shows between panels. -->
-<div class="pointer-events-none absolute -inset-x-25 -top-30 bottom-0 -z-1 overflow-hidden" aria-hidden="true">
+<!--
+    Extends past the card on the top and sides, and is clipped at its bottom edge so the dial never shows between panels.
+    Only the vertical axis is clipped: clipping the sides cut the halo with a straight vertical line next to the card
+    in two columns. Horizontally the halo fades out by itself, and the page's overflow-x-clip trims it at the viewport.
+-->
+<div class="pointer-events-none absolute -inset-x-25 -top-30 bottom-0 -z-1 overflow-y-clip" aria-hidden="true">
     <div
         class="absolute -top-10 -right-[18%] aspect-square w-3/4 rounded-full bg-[radial-gradient(closest-side,rgb(255_255_255/0.13),transparent)]"
     >
     </div>
 
+    <!--
+        From lg the home page has two columns, so the dial is centered on the page instead of on the card:
+        the page center is half the column gap (lg:gap-6 in index.astro, 12px) to the right of the card,
+        that is 100px - 12px = 88px left of this container's right edge (-inset-x-25).
+    -->
     <svg
-        class="absolute top-30 left-1/2 aspect-square w-[calc(100%-124px)] max-w-160 -translate-x-1/2 -translate-y-[3%] overflow-visible"
+        class="absolute top-30 left-1/2 lg:left-[calc(100%-88px)] aspect-square w-[calc(100%-124px)] max-w-160 -translate-x-1/2 -translate-y-[3%] overflow-visible"
         viewBox="-100 -100 200 200"
         focusable="false"
     >

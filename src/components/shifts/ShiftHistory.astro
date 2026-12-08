@@ -14,9 +14,10 @@ import Icon from "@/components/ui/Icon.astro";
         <span id="history-count" class="text-label text-ink-muted"></span>
     </div>
 
-    <Panel as="ul" id="history-list" class="p-1.5"></Panel>
+    <!-- Glass from lg: in two columns the shift dial is centered on the page and passes behind this panel. -->
+    <Panel as="ul" id="history-list" class="p-1.5 lg:panel-glass"></Panel>
 
-    <Panel as="div" id="history-empty-message" class="grid gap-1 px-5 py-6" hidden>
+    <Panel as="div" id="history-empty-message" class="grid gap-1 px-5 py-6 lg:panel-glass" hidden>
         <p>Aún no hay turnos.</p>
         <p class="text-label text-ink-muted">Cuando registres tu entrada, cada turno aparecerá aquí.</p>
     </Panel>

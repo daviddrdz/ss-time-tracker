@@ -2,7 +2,7 @@
 import type { HTMLTag, Polymorphic } from "astro/types";
 
 type Props<Tag extends HTMLTag = "section"> = Polymorphic<{ as: Tag }> & {
-    /** Real backdrop blur. Only for the shift card (§1): other panels look the same without it. */
+    /** Real backdrop blur. Only for the shift card (§1): other panels look the same without it (the history adds lg:panel-glass). */
     glass?: boolean;
 };
 

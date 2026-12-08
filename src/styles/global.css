@@ -153,7 +153,7 @@
     box-shadow: var(--shadow-panel);
 }
 
-/* backdrop-filter is only used on 3 surfaces: the shift card, the nav and the dialogs. */
+/* backdrop-filter is only used on the shift card, the nav and the dialogs, plus the history from lg (behind it sits the dial). */
 @utility panel-glass {
     background:
         linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03)),
