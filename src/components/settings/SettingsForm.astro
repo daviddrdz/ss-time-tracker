@@ -5,6 +5,7 @@ import Input from "@/components/ui/Input.astro";
 import Button from "@/components/ui/Button.astro";
 import DaysSelect from "@/components/ui/DaysSelect.astro";
 import HoursSelect from "@/components/ui/HoursSelect.astro";
+import { MAX_LUNCH_BREAK_MINS } from "@/config/defaults";
 ---
 
 <Panel as="form" id="settings-form" novalidate>
@@ -53,6 +54,25 @@ import HoursSelect from "@/components/ui/HoursSelect.astro";
         />
     </Field>
 
+    <Field
+        label="Minutos de descanso para comer"
+        labelFor="lunch-break-minutes-input"
+        hint="Se aplica la próxima vez que salgas a comer."
+        error
+        class="px-5 py-4"
+    >
+        <Input
+            type="number"
+            inputmode="numeric"
+            id="lunch-break-minutes-input"
+            min="1"
+            max={MAX_LUNCH_BREAK_MINS}
+            step="1"
+            required
+            aria-describedby="lunch-break-minutes-input-hint lunch-break-minutes-input-error"
+        />
+    </Field>
+
     <div class="grid grid-cols-2">
         <Field label="Jornada habitual" labelFor="default-shift-hours-select" class="py-4 pr-2 pl-5">
             <HoursSelect id="default-shift-hours-select" />
@@ -81,11 +101,12 @@ import HoursSelect from "@/components/ui/HoursSelect.astro";
     const totalHoursInput = $<HTMLInputElement>("#total-hours-input");
     const initialHoursInput = $<HTMLInputElement>("#initial-hours-input");
     const minMinutesToRoundHourInput = $<HTMLInputElement>("#min-minutes-to-round-input");
+    const lunchBreakMinutesInput = $<HTMLInputElement>("#lunch-break-minutes-input");
     const defaultShiftHoursSelect = $<HTMLSelectElement>("#default-shift-hours-select");
     const daysPerWeekSelect = $<HTMLSelectElement>("#days-per-week-select");
     const settingsStatus = $<HTMLParagraphElement>("#settings-status");
 
-    const numberInputs = [totalHoursInput, initialHoursInput, minMinutesToRoundHourInput];
+    const numberInputs = [totalHoursInput, initialHoursInput, minMinutesToRoundHourInput, lunchBreakMinutesInput];
     let statusTimer: number | undefined;
 
     const setStatus = (message: string) => {
@@ -103,6 +124,7 @@ import HoursSelect from "@/components/ui/HoursSelect.astro";
         totalHoursInput.value = String(settings.totalHours);
         initialHoursInput.value = String(settings.initialHours);
         minMinutesToRoundHourInput.value = String(settings.minMinutesToRound);
+        lunchBreakMinutesInput.value = String(settings.lunchBreakMinutes);
         defaultShiftHoursSelect.value = String(settings.defaultShiftHours);
         daysPerWeekSelect.value = String(settings.daysPerWeek);
     };
@@ -136,7 +158,8 @@ import HoursSelect from "@/components/ui/HoursSelect.astro";
             initialHours: Number(initialHoursInput.value),
             minMinutesToRound: Number(minMinutesToRoundHourInput.value),
             defaultShiftHours: Number(defaultShiftHoursSelect.value),
-            daysPerWeek: Number(daysPerWeekSelect.value)
+            daysPerWeek: Number(daysPerWeekSelect.value),
+            lunchBreakMinutes: Number(lunchBreakMinutesInput.value),
         });
         fillForm(); // Show the sanitized values that were actually stored.
 

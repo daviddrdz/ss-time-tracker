@@ -8,6 +8,8 @@ import {
     DEFAULT_DAYS_PER_WEEK,
     MAX_SHIFT_HRS,
     MAX_DAYS_PER_WEEK,
+    DEFAULT_LUNCH_BREAK_MINS,
+    MAX_LUNCH_BREAK_MINS,
 } from "@/config/defaults";
 
 const DEFAULT_SETTINGS: Settings = {
@@ -16,6 +18,7 @@ const DEFAULT_SETTINGS: Settings = {
     minMinutesToRound: DEFAULT_MIN_FOR_HR,
     defaultShiftHours: DEFAULT_SHIFT_HRS,
     daysPerWeek: DEFAULT_DAYS_PER_WEEK,
+    lunchBreakMinutes: DEFAULT_LUNCH_BREAK_MINS,
 };
 
 const LEGACY_KEYS = {
@@ -51,6 +54,7 @@ const sanitizeSettings = (settings: Settings): Settings => ({
     minMinutesToRound: toBoundedInt(settings.minMinutesToRound, 0, 60, DEFAULT_MIN_FOR_HR),
     defaultShiftHours: toBoundedInt(settings.defaultShiftHours, 1, MAX_SHIFT_HRS, DEFAULT_SHIFT_HRS),
     daysPerWeek: toBoundedInt(settings.daysPerWeek, 1, MAX_DAYS_PER_WEEK, DEFAULT_DAYS_PER_WEEK),
+    lunchBreakMinutes: toBoundedInt(settings.lunchBreakMinutes, 1, MAX_LUNCH_BREAK_MINS, DEFAULT_LUNCH_BREAK_MINS),
 });
 
 export const getSettings = (): Settings =>

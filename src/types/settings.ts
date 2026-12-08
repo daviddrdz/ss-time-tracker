@@ -4,4 +4,5 @@ export interface Settings {
     minMinutesToRound: number;
     defaultShiftHours: number;
     daysPerWeek: number;
+    lunchBreakMinutes: number;
 }
