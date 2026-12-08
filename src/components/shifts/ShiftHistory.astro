@@ -1,4 +1,5 @@
 ---
+import ShiftSummaryDialog from "@/components/shifts/ShiftSummaryDialog.astro";
 import ShiftEditDialog from "@/components/shifts/ShiftEditDialog.astro";
 import DeleteConfirmDialog from "@/components/shifts/DeleteConfirmDialog.astro";
 import Panel from "@/components/ui/Panel.astro";
@@ -69,7 +70,7 @@ const previewPanelClass = preview ? "lg:flex lg:flex-col" : "";
                 "hover:bg-white/6 focus-visible:-outline-offset-2 active:bg-white/8",
             ]}
         >
-            <span class="sr-only">Editar turno del</span>
+            <span class="sr-only">Ver turno del</span>
             <span class="grid min-w-0 gap-0.5">
                 <span data-field="date" class="font-semibold"></span>
                 <span data-field="range" class="font-mono text-data text-ink-muted"></span>
@@ -89,6 +90,7 @@ const previewPanelClass = preview ? "lg:flex lg:flex-col" : "";
     </li>
 </template>
 
+<ShiftSummaryDialog />
 <ShiftEditDialog />
 <DeleteConfirmDialog />
 

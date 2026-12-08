@@ -1,9 +1,9 @@
 import type { Shift } from "@/types/shift";
-import { countShiftHours, formatTime, getShiftMinutes, startOfMinute } from "@/lib/shifts";
+import { MS_PER_MINUTE, countShiftHours, formatTime, getShiftMinutes, startOfMinute } from "@/lib/shifts";
 import { loadShifts, saveShifts, SHIFT_UPDATED_EVENT } from "@/lib/storage";
 import { getSettings } from "@/config/settings";
 import { $ } from "@/lib/dom";
-import { formatShortDate } from "@/lib/dateNames";
+import { formatLongDate, formatShortDate } from "@/lib/dateNames";
 import { renderDuration } from "@/lib/durationDisplay";
 import { showError } from "@/lib/fieldError";
 
@@ -11,16 +11,25 @@ const MS_PER_DAY = 24 * 60 * 60_000;
 
 const startOfDay = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 
+/** "02:00", or "02:00 (+1 d)" when `end` falls on a later day than `start`. */
+const formatEndTime = (start: Date, end: Date): string => {
+    const dayOffset = Math.round((startOfDay(end) - startOfDay(start)) / MS_PER_DAY);
+    return dayOffset > 0 ? `${formatTime(end)} (+${dayOffset} d)` : formatTime(end);
+};
+
 /** "09:00 – 13:00", "22:00 – 02:00 (+1 d)", or "Entrada 09:00" while in progress. */
 const formatRange = (shift: Shift): string => {
     const start = new Date(shift.startedAt);
     if (!shift.endedAt) return `Entrada ${formatTime(start)}`;
 
-    const end = new Date(shift.endedAt);
-    const dayOffset = Math.round((startOfDay(end) - startOfDay(start)) / MS_PER_DAY);
-    const suffix = dayOffset > 0 ? ` (+${dayOffset} d)` : "";
+    return `${formatTime(start)} – ${formatEndTime(start, new Date(shift.endedAt))}`;
+};
 
-    return `${formatTime(start)} – ${formatTime(end)}${suffix}`;
+/** "Lunes 7 de diciembre", with the year when it is not the current one. */
+const formatSummaryDate = (date: Date): string => {
+    const text = formatLongDate(date);
+    const year = date.getFullYear() === new Date().getFullYear() ? "" : ` de ${date.getFullYear()}`;
+    return `${text.charAt(0).toUpperCase()}${text.slice(1)}${year}`;
 };
 
 const formatShiftCount = (count: number): string => `${count} ${count === 1 ? "turno" : "turnos"}`;
@@ -103,6 +112,22 @@ export const initShiftHistory = (): void => {
 
     const historyTitle = $<HTMLHeadingElement>("#history-title");
 
+    const summaryDialog = $<HTMLDialogElement>("#summary-dialog");
+    const summaryTitle = $<HTMLHeadingElement>("#summary-dialog-title");
+    const summarySubtitle = $<HTMLParagraphElement>("#summary-dialog-subtitle");
+    const summaryCloseButton = $<HTMLButtonElement>("#summary-close-button");
+    const summaryDurationLabel = $<HTMLParagraphElement>("#summary-duration-label");
+    const summaryDuration = $<HTMLParagraphElement>("#summary-duration");
+    const summaryEditButton = $<HTMLButtonElement>("#summary-edit-button");
+    const summaryDeleteButton = $<HTMLButtonElement>("#summary-delete-button");
+    const summaryRows = {
+        start: $<HTMLElement>("#summary-start"),
+        end: $<HTMLElement>("#summary-end"),
+        lunchStart: $<HTMLElement>("#summary-lunch-start"),
+        lunchEnd: $<HTMLElement>("#summary-lunch-end"),
+        lunchNone: $<HTMLElement>("#summary-lunch-none"),
+    };
+
     const editDialog = $<HTMLDialogElement>("#edit-dialog");
     const editForm = $<HTMLFormElement>("#edit-form");
     const editSubtitle = $<HTMLParagraphElement>("#edit-dialog-subtitle");
@@ -113,7 +138,6 @@ export const initShiftHistory = (): void => {
     const editEndDateInput = $<HTMLInputElement>("#edit-end-date-input");
     const editEndTimeInput = $<HTMLInputElement>("#edit-end-time-input");
     const editError = $<HTMLParagraphElement>("#edit-error");
-    const deleteButton = $<HTMLButtonElement>("#delete-shift-button");
 
     const deleteConfirmDialog = $<HTMLDialogElement>("#delete-confirm-dialog");
     const deleteConfirmText = $<HTMLParagraphElement>("#delete-confirm-text");
@@ -149,6 +173,13 @@ export const initShiftHistory = (): void => {
         historyPanel.hidden = shifts.length === 0;
         historyList.replaceChildren(...shifts.map(createShiftRow));
         fitPreview();
+
+        // Keep an open summary in step with the data (an edit, or a change from another tab).
+        if (summaryDialog.open) {
+            const shift = shifts.find((s) => s.id === summaryShiftId);
+            if (shift) renderSummary(shift);
+            else summaryDialog.close();
+        }
     };
 
     // ---- Home preview ----
@@ -213,10 +244,63 @@ export const initShiftHistory = (): void => {
         void document.fonts.ready.then(fitPreview);
     }
 
+    // ---- Summary dialog ----
+
+    /** Shift shown in the summary; the edit and delete dialogs act on it. */
+    let summaryShiftId: string | null = null;
+    /** Shift whose row gets the focus when the summary closes (`null`: the history title). */
+    let returnFocusTo: string | null = null;
+
+    /** Fills a detail row, or hides it when `value` is null. Times use the mono font; words do not. */
+    const setSummaryRow = (row: HTMLElement, value: string | null, isTime = true): void => {
+        const valueEl = $<HTMLElement>("[data-value]", row);
+        row.hidden = value === null;
+        valueEl.textContent = value ?? "";
+        valueEl.classList.toggle("font-mono", isTime);
+        valueEl.classList.toggle("tabular-nums", isTime);
+    };
+
+    const renderSummary = (shift: Shift): void => {
+        const start = new Date(shift.startedAt);
+        const minutes = getShiftMinutes(shift);
+        const { lunchBreak } = shift;
+
+        summaryTitle.textContent = formatSummaryDate(start);
+
+        if (minutes === null) {
+            summarySubtitle.textContent = "Turno en curso";
+            summaryDurationLabel.textContent = "Llevas";
+            renderDuration(summaryDuration, (Date.now() - start.getTime()) / MS_PER_MINUTE);
+        } else {
+            const hours = countShiftHours(minutes, getSettings().minMinutesToRound);
+            summarySubtitle.textContent = `Cuenta como ${formatHours(hours)}`;
+            summaryDurationLabel.textContent = "Tiempo trabajado";
+            renderDuration(summaryDuration, minutes);
+        }
+
+        setSummaryRow(summaryRows.start, formatTime(start));
+        if (shift.endedAt) setSummaryRow(summaryRows.end, formatEndTime(start, new Date(shift.endedAt)));
+        else setSummaryRow(summaryRows.end, "En curso", false);
+
+        const lunchStart = lunchBreak ? new Date(lunchBreak.startedAt) : null;
+        const lunchEnd = lunchBreak?.endedAt ? formatEndTime(start, new Date(lunchBreak.endedAt)) : null;
+        // A break left open is still going if the shift is; otherwise its return was never registered.
+        const lunchEndText = lunchEnd ?? (shift.endedAt ? "Sin registrar" : "En curso");
+
+        setSummaryRow(summaryRows.lunchStart, lunchStart ? formatEndTime(start, lunchStart) : null);
+        setSummaryRow(summaryRows.lunchEnd, lunchStart ? lunchEndText : null, lunchEnd !== null);
+        setSummaryRow(summaryRows.lunchNone, lunchStart ? null : "No registrada", false);
+    };
+
+    const openSummary = (shift: Shift): void => {
+        summaryShiftId = shift.id;
+        returnFocusTo = shift.id;
+        renderSummary(shift);
+        summaryDialog.showModal();
+    };
+
     // ---- Edit dialog ----
 
-    /** Shift whose row gets the focus when the edit dialog closes (`null`: the history title). */
-    let returnFocusTo: string | null = null;
     let errorTimer: number | undefined;
 
     /**
@@ -261,7 +345,6 @@ export const initShiftHistory = (): void => {
         editStartDateInput.dataset.previous = editStartDateInput.value;
         editSubtitle.textContent = `${formatShortDate(start)}, ${formatRange(shift).toLowerCase()}`;
         setEditError("");
-        returnFocusTo = shift.id;
         editDialog.showModal();
     };
 
@@ -272,8 +355,18 @@ export const initShiftHistory = (): void => {
         if (!rowButton) return;
 
         const shift = loadShifts().find((s) => s.id === rowButton.dataset.shiftId);
+        if (shift) openSummary(shift);
+    });
+
+    summaryCloseButton.addEventListener("click", () => summaryDialog.close());
+
+    summaryEditButton.addEventListener("click", () => {
+        const shift = loadShifts().find((s) => s.id === summaryShiftId);
         if (shift) openEditDialog(shift);
     });
+
+    // Rows are rebuilt on every render, so the browser may return the focus to a detached button.
+    summaryDialog.addEventListener("close", () => focusRow(returnFocusTo));
 
     editForm.addEventListener("input", () => {
         if (!editError.hidden) setEditError("");
@@ -338,16 +431,17 @@ export const initShiftHistory = (): void => {
 
     editCloseButton.addEventListener("click", () => editDialog.close("cancel"));
 
-    // Rows are rebuilt on every render, so the browser may return the focus to a detached button.
+    // Saving or cancelling goes back to the summary, which renderHistory already updated.
     editDialog.addEventListener("close", () => {
         setEditError("");
-        focusRow(returnFocusTo);
+        if (summaryDialog.open) summaryEditButton.focus();
+        else focusRow(returnFocusTo);
     });
 
     // ---- Delete confirmation ----
 
-    deleteButton.addEventListener("click", () => {
-        const shift = loadShifts().find((s) => s.id === editIdInput.value);
+    summaryDeleteButton.addEventListener("click", () => {
+        const shift = loadShifts().find((s) => s.id === summaryShiftId);
         if (!shift) return;
 
         deleteConfirmText.textContent = getDeleteMessage(shift);
@@ -355,22 +449,24 @@ export const initShiftHistory = (): void => {
         deleteConfirmDialog.showModal();
     });
 
-    // Cancel, Esc and the backdrop return to the edit dialog with its values; "Eliminar" closes both.
+    // Cancel, Esc and the backdrop return to the summary; "Eliminar" closes both.
     deleteConfirmDialog.addEventListener("close", () => {
         if (deleteConfirmDialog.returnValue !== "confirm") {
-            deleteButton.focus();
+            summaryDeleteButton.focus();
             return;
         }
 
-        const shiftId = editIdInput.value;
+        const shiftId = summaryShiftId;
+        if (!shiftId) return;
         const rows = [...historyList.querySelectorAll<HTMLButtonElement>("button[data-shift-id]")];
         const index = rows.findIndex((row) => row.dataset.shiftId === shiftId);
         returnFocusTo = (rows[index + 1] ?? rows[index - 1])?.dataset.shiftId ?? null;
 
+        // renderHistory closes the summary once the shift is gone, and the focus moves to that row.
         saveShifts(loadShifts().filter((s) => s.id !== shiftId));
-        editDialog.close();
     });
 
+    closeOnBackdrop(summaryDialog);
     closeOnBackdrop(editDialog);
     closeOnBackdrop(deleteConfirmDialog);
 

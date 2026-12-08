@@ -61,9 +61,9 @@ import FieldError from "@/components/ui/FieldError.astro";
         </p>
         <FieldError id="edit-error" role="alert" />
 
-        <div class="mt-1 grid gap-2.5">
+        <!-- Deleting is done from the summary dialog, which stays open below this one. -->
+        <div class="mt-1">
             <Button type="submit" value="save" class="w-full">Guardar cambios</Button>
-            <Button id="delete-shift-button" variant="danger" class="mt-1.5 w-full">Eliminar turno</Button>
         </div>
     </form>
 </dialog>
