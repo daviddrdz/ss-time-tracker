@@ -1,6 +1,7 @@
 ---
 import "@/styles/global.css";
 import Nav from "@/components/layout/Nav.astro";
+import Icon from "@/components/ui/Icon.astro";
 
 interface Props {
     title: string;
@@ -8,9 +9,14 @@ interface Props {
     subtitle?: string;
     /** Widens the content to 1080px from lg (two-column home). */
     wide?: boolean;
+    /**
+     * Link above the heading back to the parent page, for pages outside the nav. A plain link instead of
+     * history.back(): the page may be opened directly, and the installed PWA has no browser back button.
+     */
+    back?: { href: string; label: string };
 }
 
-const { title, heading, subtitle, wide = false } = Astro.props;
+const { title, heading, subtitle, wide = false, back } = Astro.props;
 
 const pageClass = [
     // Clips the shift dial, which extends past the card. On <body> it is not enough: body overflow
@@ -49,6 +55,18 @@ const htmlClass = "scroll-pb-[calc(env(safe-area-inset-bottom,0px)+108px)]";
     <body>
         <div class={pageClass}>
             <div class:list={["mx-auto max-w-140", { "lg:max-w-270": wide }]}>
+                {
+                    back && (
+                        <a
+                            href={back.href}
+                            aria-label={`Volver a ${back.label}`}
+                            class="-mt-2.5 -ml-1.5 inline-flex min-h-11 items-center gap-0.5 rounded-full pr-2.5 pl-0.5 text-[15px] font-semibold text-ink-muted transition-colors duration-150 hover:text-white"
+                        >
+                            <Icon name="chevron-left" class="size-5" />
+                            {back.label}
+                        </a>
+                    )
+                }
                 <header class="mb-5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                     <h1 class="text-title lg:text-[40px]">{heading}</h1>
                     <slot name="meta">
